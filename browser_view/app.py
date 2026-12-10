@@ -41,6 +41,7 @@ import category_builder
 import folders
 from category_builder import definer
 from category_builder.common import RunError, courses_csv_name
+from category_builder.naming import category_id, category_label
 from category_builder.definitions import Definitions, cloud_mode
 from jev_core import JevError
 
@@ -162,6 +163,38 @@ def _collect_pdfs(files, pdf_folder: Path, staging: Path) -> tuple[list[Path], s
     return found, str(folder)
 
 
+def _input_state(cfg: dict, component: str) -> dict:
+    """What an Upload page's two steps show: <input-folder>/<component>, or the
+    ``error`` that says why it is not configured."""
+    try:
+        folders.work_folder(cfg, component)
+        return {"folder": str(folders.input_folder(cfg, component)), "error": None}
+    except KeyError as exc:
+        return {"folder": "", "error": str(exc).strip("'\"")}
+
+
+def _pdf_state(cfg: dict) -> dict:
+    """_input_state for transcripts, plus its PDFs and how many already have a
+    ``.common.json`` in <work-folder>/transcripts."""
+    state = _input_state(cfg, "transcripts")
+    if state["error"]:
+        return {**state, "exists": False, "pdfs": 0, "converted": 0, "pending": 0}
+    inbox, work = folders.input_folder(cfg, "transcripts"), folders.work_folder(cfg, "transcripts")
+    names = sorted(p.stem for p in inbox.glob("*.pdf") if p.is_file()) if inbox.is_dir() else []
+    done = sum((work / f"{name}.common.json").is_file() for name in names)
+    return {**state, "exists": inbox.is_dir(), "pdfs": len(names),
+            "converted": done, "pending": len(names) - done}
+
+
+def _category_param(raw: str | None) -> str:
+    """A ?category= value as a category id; "" when it is not a valid name (the
+    page then falls back to its default)."""
+    try:
+        return category_id(raw)
+    except ValueError:
+        return ""
+
+
 def _find_pdf(name: str, cfg: dict) -> Path | None:
     """The original PDF behind a result, in <input-folder>/transcripts."""
     folder = folders.input_or_none(cfg, "transcripts")
@@ -175,9 +208,6 @@ def _bare_pdf_name(raw: str | None) -> str:
     return name if name.lower().endswith(".pdf") else ""
 
 
-# Used in file names (<name>_gpa.csv) and CSV headers, so keep it plain.
-CATEGORY_NAME = re.compile(r"^[A-Z][A-Z0-9_]{0,39}$")
-CATEGORY_NAME_RULE = "use letters, digits and _, starting with a letter (at most 40)"
 
 
 class BackgroundJob:
@@ -453,6 +483,7 @@ def create_app(config_path: Path | None = None) -> Flask:
     add_tool_folders(_load_config(config_path).get("tool-folders"))
     # Every page's column names: M.state and the like explain themselves on hover.
     app.jinja_env.globals.update(field_hint=profile_display.hint, profile_hints=profile_display.HINTS)
+    app.jinja_env.filters["cat_label"] = category_label  # BUSINESS_ADMIN -> BUSINESS ADMIN
 
     # One computer per account at a time: connects on the first action, renews while the
     # operator works, idle after 30 minutes (cloud_session.py).
@@ -524,31 +555,33 @@ def create_app(config_path: Path | None = None) -> Flask:
         session.connect()  # -> signed-out
         return jsonify(signed_out=True)
 
+    # The User Guide is the home page; Help (top right of every page) opens it too.
     @app.get("/")
-    def welcome():
-        return render_template("welcome.html", tab="welcome")
+    @app.get("/help")
+    def help_page():
+        return render_template("help.html", tab="help")
 
-    # Transcripts FTP upload and category build share one page; the old
-    # addresses lead there.
+    # Upload > Transcripts has two pages: PDF input and Category build.
     @app.get("/transcripts")
-    @app.get("/transcripts/category-build")
     def upload_redirect():
         return redirect("/transcripts/ftp-upload")
 
     @app.get("/transcripts/ftp-upload")
     def upload():
         cfg = _load_config(config_path)
-        return render_template("upload.html", tab="ftp-upload", dev=_dev_mode(cfg),
-                               pdf_folder=folders.input_or_none(cfg, "transcripts") or "",
-                               work_folder=folders.work_or_none(cfg, "transcripts") or "")
+        return render_template("upload.html", tab="ftp-upload", state=_pdf_state(cfg))
+
+    @app.get("/transcripts/category-build")
+    def category_build():
+        cfg = _load_config(config_path)
+        return render_template("category_build.html", tab="category-build", dev=_dev_mode(cfg))
 
     job = CategoryJob()
 
     def category_name(raw: str | None) -> str:
-        name = (raw or "").strip().upper()
-        if not CATEGORY_NAME.match(name):
-            raise ValueError(CATEGORY_NAME_RULE)
-        return name
+        """The category id of a typed or posted name ("Business Administration" ->
+        BUSINESS_ADMINISTRATION); ValueError with the naming rule otherwise."""
+        return category_id(raw)
 
     def cloud_reply(exc) -> tuple:
         """A cloud error as the page's {error, ...} answer and status."""
@@ -819,6 +852,7 @@ def create_app(config_path: Path | None = None) -> Flask:
 
         return jsonify(ok=bool(converted), source=source, pdf_count=len(pdfs),
                        work_folder=str(work), converted=converted, failures=failures,
+                       state=_pdf_state(cfg),
                        error=None if converted else "no PDF could be converted")
 
     @app.get("/transcripts/view")
@@ -834,7 +868,7 @@ def create_app(config_path: Path | None = None) -> Flask:
                                    error=str(exc).strip("'\""))
         available = _built_categories(folder)
 
-        selected = (request.args.get("category") or "").upper()
+        selected = _category_param(request.args.get("category"))
         if selected not in available:
             selected = next(iter(available), "")
 
@@ -876,10 +910,10 @@ def create_app(config_path: Path | None = None) -> Flask:
                 builder, folder = _builder_folder(cfg, request.args.get("builder"))
             except (category_builder.UnknownBuilder, KeyError) as exc:
                 return jsonify(error=str(exc).strip("'\"")), 404
-            category = request.args["category"].upper()
+            category = _category_param(request.args["category"])
             available = _built_categories(folder)
             if category not in available:
-                return jsonify(error=f"no {category} results from {builder}"), 404
+                return jsonify(error=f"no {category_label(category)} results from {builder}"), 404
             try:
                 students = _read_students(available[category], category)
                 record = next((r for r in students if r["file"] == name), None)
@@ -913,8 +947,7 @@ def create_app(config_path: Path | None = None) -> Flask:
     def letters_upload():
         cfg = _load_config(config_path)
         return render_template("letters_upload.html", tab="letters-upload",
-                               folder=folders.input_or_none(cfg, "letters") or "(input-folder not set)",
-                               work=folders.work_or_none(cfg, "letters") or "(work-folder not set)")
+                               state=_input_state(cfg, "letters"))
 
     @app.post("/letters/upload")
     def run_letters_upload():
@@ -1003,8 +1036,7 @@ def create_app(config_path: Path | None = None) -> Flask:
     def profiles_upload():
         cfg = _load_config(config_path)
         return render_template("profiles_upload.html", tab="profiles-upload",
-                               folder=folders.input_or_none(cfg, "personal") or "(input-folder not set)",
-                               work=folders.work_or_none(cfg, "personal") or "(work-folder not set)")
+                               state=_input_state(cfg, "personal"))
 
     @app.post("/profiles/upload")
     def run_profiles_upload():
@@ -1206,7 +1238,7 @@ def create_app(config_path: Path | None = None) -> Flask:
         except (category_builder.UnknownBuilder, KeyError) as exc:
             out["error"] = str(exc).strip("'\"")
         else:
-            selected = (request.args.get("category") or "").upper()
+            selected = _category_param(request.args.get("category"))
             if selected not in available:  # STEM when built, else the first category
                 selected = DEFAULT_CATEGORY if DEFAULT_CATEGORY in available else next(iter(available), "")
             out.update(builder=builder, categories=available, selected=selected)

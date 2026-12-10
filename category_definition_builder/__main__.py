@@ -17,6 +17,8 @@ from pathlib import Path
 
 import yaml
 
+from category_builder.naming import category_arg
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -24,7 +26,7 @@ def main(argv=None) -> int:
     from category_builder import definer
 
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("category", help="the category key, e.g. STEM")
+    ap.add_argument("category", type=category_arg, help="the category, e.g. STEM or \"Business Administration\"")
     ap.add_argument("--config", type=Path, default=PROJECT_ROOT / "config.yaml")
     ap.add_argument("--mode", choices=list(definer.MODES), help="instead of config.yaml's mode")
     ap.add_argument("--only", choices=list(definer.PROVIDERS), help="try only this step")
@@ -34,7 +36,7 @@ def main(argv=None) -> int:
     cfg = cfg or {}
     if args.mode:
         cfg["category-definer"] = {**(cfg.get("category-definer") or {}), "mode": args.mode}
-    category = args.category.strip().upper()
+    category = args.category
     try:
         draft = definer.draft(cfg, category, only=args.only)
     except ValueError as exc:

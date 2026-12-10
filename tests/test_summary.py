@@ -51,7 +51,7 @@ def test_summary_page_is_under_upload(cfg):
     body = create_app(cfg["config"]).test_client().get("/summary").get_data(as_text=True)
     assert 'href="/summary" class="sub active" aria-current="page">Summary' in body
     nav = body[body.index('<nav class="side"'):body.index("</nav>")]
-    assert nav.index(">Upload</span>") < nav.index(">Summary</a>") < nav.index(">View</span>")
+    assert nav.index(">Upload<span class=\"caret\"") < nav.index(">Summary</a>") < nav.index(">View<span class=\"caret\"")
     assert "Ann M. Lee" in body and "<td>Bob</td>" not in body  # Bob's cell carries a title
     assert '<td title="bob">Bob</td>' in body
     assert body.count('<span class="pass">✓</span>') == 4  # ann x2, bob transcript, eve profile

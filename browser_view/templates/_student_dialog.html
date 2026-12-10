@@ -185,7 +185,7 @@ window.openStudent = (() => {
     const tbl = el("table", null, "courses");
     const head = tbl.createTHead().insertRow();
     for (const [label, cls] of [["Term"], ["Code"], ["Title"], ["Grade"],
-        [record.credit_label || "Credits", "num"], ["Points (4.0)", "num"], [category], ["In GPA"]]) {
+        [record.credit_label || "Credits", "num"], ["Points (4.0)", "num"], [category.replace(/_/g, " ")], ["In GPA"]]) {
       head.append(el("th", label, cls));
     }
     const tbody = tbl.createTBody();
@@ -227,9 +227,9 @@ window.openStudent = (() => {
       title.textContent = data.student;
       meta.textContent = [
         data.institution, data.program,
-        category && `${category} GPA ${fmt(data.gpa_capped, 3)}`,
+        category && `${category.replace(/_/g, " ")} GPA ${fmt(data.gpa_capped, 3)}`,
         category && `all courses ${fmt(data.overall_gpa_capped, 3)}`,
-        category && `${data.category_courses} of ${data.total_courses} courses in ${category}`,
+        category && `${data.category_courses} of ${data.total_courses} courses in ${category.replace(/_/g, " ")}`,
         `recommend letter ${data.letter_rank || "–"}`,
       ].filter(Boolean).join(" · ");
       renderPdf(data);

@@ -30,6 +30,7 @@ from pathlib import Path
 from category_definition_builder import Draft, DraftFailed, define
 
 from .definitions import Definitions
+from .naming import category_label
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 LOG_NAME = "category_definer.log"
@@ -97,7 +98,8 @@ def describe(cfg: dict) -> str:
 def steps(cfg: dict) -> list:
     """(step, tries, define) in order. A client is made only when its step is reached."""
     def lazy(name):
-        return lambda category: PROVIDERS[name](cfg).define(category)
+        # The AI reads the category's words (BUSINESS_ADMIN -> "BUSINESS ADMIN").
+        return lambda category: PROVIDERS[name](cfg).define(category_label(category))
     return [(name, 1 + cfg["retries"] if name in BROWSER_STEPS else 1, lazy(name))
             for name in cfg["order"]]
 

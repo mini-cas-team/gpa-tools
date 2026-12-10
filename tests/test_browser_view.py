@@ -54,32 +54,30 @@ def courses_for(client, name, category="STEM", builder="jev"):
 
 # --- pages ----------------------------------------------------------------------
 
-def test_root_is_a_welcome_page_linking_every_page(client):
+def test_root_is_the_user_guide(client):
     body = client.get("/").get_data(as_text=True)
-    assert "Welcome." in body and 'id="upload-form"' not in body
-    for href in ("/transcripts/ftp-upload", "/transcripts/view",
-                 "/letters/ftp-upload", "/letters/view", "/profiles/upload", "/profiles/view",
-                 "/summary", "/view/rank"):
-        assert f'<a href="{href}">' in body
-    assert "/transcripts/category-build" not in body
-    assert 'aria-current="page"' not in body  # no nav item is the welcome page
+    assert body == client.get("/help").get_data(as_text=True)
+    assert ">User Guide</a></h1>" in body and 'id="upload-form"' not in body
+    nav = body[body.index('<nav class="side"'):body.index("</nav>")]
+    assert 'aria-current="page"' not in nav  # no side bar item is the guide
 
 
 def test_left_bar_groups_pages_by_action(client):
     body = client.get("/transcripts/view").get_data(as_text=True)
     nav = body[body.index('<nav class="side"'):body.index("</nav>")]
-    order = [nav.index(x) for x in ('<span class="group">Upload</span>',
+    order = [nav.index(x) for x in ('aria-controls="nav-upload" data-group="upload" title="Show less">Upload<span class="caret" aria-hidden="true">▾</span></button>',
                                     'href="/summary" class="sub">Summary',
-                                    'href="/transcripts/ftp-upload" class="sub">Transcripts',
+                                    '<span class="subgroup">Transcripts</span>',
+                                    'href="/transcripts/ftp-upload" class="sub deep">PDF input',
+                                    'href="/transcripts/category-build" class="sub deep">Category build',
                                     'href="/letters/ftp-upload" class="sub">Recommendations',
                                     'href="/profiles/upload" class="sub">Profiles',
-                                    '<span class="group">View</span>',
+                                    'aria-controls="nav-view" data-group="view" title="Show less">View<span class="caret" aria-hidden="true">▾</span></button>',
                                     'href="/view/rank" class="sub">Rank',
                                     'href="/transcripts/view" class="sub active" aria-current="page">Transcripts',
                                     'href="/letters/view" class="sub">Recommendations',
                                     'href="/profiles/view" class="sub">Profiles')]
     assert order == sorted(order)
-    assert "category-build" not in nav
 
 
 def test_transcript_pages_share_the_transcripts_path(client):
@@ -89,28 +87,75 @@ def test_transcript_pages_share_the_transcripts_path(client):
         assert 'href="/transcripts/view"' in body and 'href="/view"' not in body
         # no "Transcripts and Recommendation Letters" title bar on the pages
         assert "Transcripts and Recommendation Letters</a>" not in body and "<h1>" not in body
-    assert 'href="/transcripts/ftp-upload" class="sub active" aria-current="page">Transcripts' in upload
+    assert 'href="/transcripts/ftp-upload" class="sub deep active" aria-current="page">PDF input' in upload
     assert 'action="/transcripts/view"' in view
     assert client.get("/view").status_code == 404
 
 
-def test_upload_page_has_the_form_and_category_panel(client, tmp_path):
+def test_pdf_input_page_has_only_the_upload_form(client, tmp_path):
     body = client.get("/transcripts/ftp-upload").get_data(as_text=True)
-    assert 'id="upload-form"' in body and str(tmp_path / "work" / "transcripts") in body
+    assert 'id="upload-form"' in body and ">Input Transcript PDFs</h2>" in body
     assert str(tmp_path / "in" / "transcripts") in body
-    assert 'class="split"' in body and " hidden>" not in body.split('<div class="split')[1][:400]
-    assert body.index('>Transcripts Upload</h2>') < body.index('>Category Build</h2>')
-    assert body.index("upload-form") < body.index('id="category-heading"')
+    assert "<legend>Output</legend>" not in body and 'class="split"' not in body
+    assert 'id="category-heading"' not in body and "const DEV" not in body
+
+
+def _pdf_state(body):
+    line = body[body.index("const state = ") + len("const state = "):]
+    return json.loads(line[:line.index(";\n")])
+
+
+def test_pdf_input_page_names_the_folder_and_counts_it(client, tmp_path):
+    body = client.get("/transcripts/ftp-upload").get_data(as_text=True)
+    assert "Input student transcript PDFs into the application." in body
+    assert f'Put the PDFs in the <code id="pdf-folder">{tmp_path / "in" / "transcripts"}</code>' in body
+    assert 'Click <a href="#" id="convert" role="button">here</a> to input.' in body
+    state = _pdf_state(body)
+    assert (state["folder"], state["exists"]) == (str(tmp_path / "in" / "transcripts"), True)
+    assert (state["pdfs"], state["converted"], state["pending"], state["error"]) == (1, 0, 1, None)
+    inbox, work = tmp_path / "in" / "transcripts", tmp_path / "work" / "transcripts"
+    work.mkdir(parents=True, exist_ok=True)
+    for name in ("bob", "cy"):
+        (inbox / f"{name}.pdf").write_bytes(b"%PDF")
+    (work / "ann.common.json").write_text("{}")
+    state = _pdf_state(client.get("/transcripts/ftp-upload").get_data(as_text=True))
+    assert (state["pdfs"], state["converted"], state["pending"]) == (3, 1, 2)
+
+
+def test_pdf_input_page_explains_a_missing_folder_setting(tmp_path):
+    body = create_app(tmp_path / "absent.yaml").test_client().get("/transcripts/ftp-upload").get_data(as_text=True)
+    assert "The folder is not set up." in body and _pdf_state(body)["error"]
+
+
+def test_category_build_page_has_only_the_category_panel(client):
+    body = client.get("/transcripts/category-build").get_data(as_text=True)
+    assert ">Category Build</h2>" in body and 'id="upload-form"' not in body
+    assert 'href="/transcripts/category-build" class="sub deep active" aria-current="page">Category build' in body
     order = [body.index(x) for x in ('id="category-select"', 'id="category-update"',
                                      'id="category-add"')]
     assert order == sorted(order)
 
 
-def test_old_transcript_addresses_lead_to_the_upload_page(client):
-    for old in ("/transcripts", "/transcripts/category-build"):
-        r = client.get(old)
-        assert r.status_code == 302 and r.headers["Location"].endswith("/transcripts/ftp-upload")
+def test_transcripts_leads_to_the_pdf_input_page(client):
+    r = client.get("/transcripts")
+    assert r.status_code == 302 and r.headers["Location"].endswith("/transcripts/ftp-upload")
     assert client.get("/transcripts/other").status_code == 404
+
+
+def test_every_page_links_the_user_guide_at_the_top_right(client):
+    for page in ("/", "/transcripts/ftp-upload", "/transcripts/view", "/view/rank", "/summary"):
+        body = client.get(page).get_data(as_text=True)
+        assert '<a href="/help" class="help-link"' in body
+    guide = client.get("/help").get_data(as_text=True)
+    assert '<a href="/help" class="help-link" title="User Guide' in guide and 'aria-current="page"><span class="q"' in guide
+    assert "<h1>" in guide and ">User Guide</a></h1>" in guide
+    for section in ('id="purpose"', 'id="input"', 'id="category"', 'id="classify"', 'id="view"'):
+        assert section in guide
+    for link in ('href="/transcripts/ftp-upload"', 'href="/transcripts/category-build"',
+                 'href="/transcripts/view"', 'href="/view/rank"'):
+        assert link in guide
+    article = guide[guide.index('<article class="guide">'):guide.index("</article>")]
+    assert "Recommendation" not in article and "Profile" not in article  # transcripts only
 
 
 def test_favicon_is_empty(client):
@@ -121,6 +166,7 @@ def test_a_missing_config_still_serves_pages(tmp_path):
     client = create_app(tmp_path / "absent.yaml").test_client()
     assert client.get("/").status_code == 200
     assert client.get("/transcripts/ftp-upload").status_code == 200
+    assert client.get("/transcripts/category-build").status_code == 200
     assert client.get("/transcripts/view").status_code == 200
 
 
@@ -528,8 +574,8 @@ def test_the_connection_goes_idle_and_reconnects_on_the_next_action(client, prod
     assert prod.calls[-1] == "disconnect" and session.snapshot()["state"] == "idle"
 
 
-def test_the_upload_page_is_the_same_in_both_modes_but_prod_hides_the_developer_parts(client, prod):
-    body = client.get("/transcripts/ftp-upload").get_data(as_text=True)
+def test_the_category_page_is_the_same_in_both_modes_but_prod_hides_the_developer_parts(client, prod):
+    body = client.get("/transcripts/category-build").get_data(as_text=True)
     assert '<label for="builder-select">' not in body and 'id="category-path"' not in body
     assert "const DEV = false" in body
     for button in (">Go</button>", ">Update</button>", ">Add</button>", ">Confirm</button>",
@@ -538,7 +584,7 @@ def test_the_upload_page_is_the_same_in_both_modes_but_prod_hides_the_developer_
 
 
 def test_dev_page_shows_everything(client):
-    body = client.get("/transcripts/ftp-upload").get_data(as_text=True)
+    body = client.get("/transcripts/category-build").get_data(as_text=True)
     assert '<label for="builder-select">' in body and 'id="category-path"' in body
     assert "const DEV = true" in body and ">Update</button>" in body and ">Add</button>" in body
 

@@ -22,6 +22,7 @@ import urllib.parse
 import urllib.request
 
 import jev_core
+from category_builder.naming import category_label
 from jev_core import JevError  # noqa: F401  (re-exported: callers import it from here)
 
 # 429 rate limited, 529 overloaded (TypeSafe), 503 unavailable (cloud): back off and retry.
@@ -76,7 +77,9 @@ class JevClient:
         self.retries = retries
 
     def request_body(self, category: str, definition: str, courses: list[tuple[str, str]]) -> dict:
-        return jev_core.course_body(self.model, category, definition, courses)
+        # The model reads the category's words (BUSINESS_ADMIN -> "BUSINESS ADMIN"),
+        # as the cloud server's own request does.
+        return jev_core.course_body(self.model, category_label(category), definition, courses)
 
     def _post(self, body: dict) -> dict:
         return _post(self.url, body, self.api_key, self.timeout, self.retries)

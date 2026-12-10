@@ -104,7 +104,7 @@ def test_view_summary_page(cfg):
     client = create_app(cfg["config"]).test_client()
     body = client.get("/view/rank", query_string={"category": "stem"}).get_data(as_text=True)
     nav = body[body.index('<nav class="side"'):body.index("</nav>")]
-    assert nav.index(">View</span>") < nav.index('href="/view/rank" class="sub active"')
+    assert nav.index(">View<span class=\"caret\"") < nav.index('href="/view/rank" class="sub active"')
     assert '<a href="/" class="home">Student Rank</a>' in body and ">Rank</a>" in nav
     # View (only the table) on the left, Config (the Transcript row) on the right
     panels = body[body.index('<div class="rank-panels">'):]

@@ -1,0 +1,35 @@
+{# The Upload pages' shared head: a title, what the page is for, and two steps.
+   state = app._input_state(): {folder, error}. Step 2's "here" link (id link_id)
+   is the page's own script's to handle; it is aria-disabled when the folder is not set. #}
+{% macro input_steps(heading_id, title, message, files, state, form_id, action, folder_id, link_id) %}
+<h2 id="{{ heading_id }}">{{ title }}</h2>
+<p>{{ message }}</p>
+
+{% if state.error %}
+<div class="error"><strong>The folder is not set up.</strong>
+  {{ state.error }}. Set <code>input-folder</code> and <code>work-folder</code> in config.yaml
+  (the installer writes them), then reload this page.</div>
+{% endif %}
+
+<form id="{{ form_id }}" method="post" action="{{ action }}">
+  <ol class="steps">
+    <li>Put the {{ files }} in the <code id="{{ folder_id }}">{{ state.folder or "(folder not set)" }}</code>
+      {%- if state.folder %}<button type="button" class="secondary copy" data-copy="{{ state.folder }}">Copy path</button>{% endif %}</li>
+    <li>Click <a href="#" id="{{ link_id }}" role="button"{% if state.error %} aria-disabled="true"{% endif %}>here</a> to input.</li>
+  </ol>
+</form>
+
+<script>
+document.querySelectorAll("button.copy[data-copy]").forEach((copy) => {
+  copy.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(copy.dataset.copy);
+      copy.textContent = "Copied";
+    } catch {
+      copy.textContent = "Select and copy it";
+    }
+    setTimeout(() => { copy.textContent = "Copy path"; }, 2000);
+  });
+});
+</script>
+{% endmacro %}

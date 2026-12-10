@@ -15,6 +15,7 @@ import yaml
 
 from . import active, get, names
 from .common import RunError
+from .naming import category_arg
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -33,7 +34,7 @@ def _disconnect(raw: dict) -> None:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m category_builder", description=__doc__)
-    ap.add_argument("--category", required=True, help="category name, e.g. STEM")
+    ap.add_argument("--category", required=True, type=category_arg, help="category name, e.g. STEM or \"Business Administration\"")
     ap.add_argument("--builder", choices=names(), help="default: active-category-builder")
     ap.add_argument("--config", type=Path, default=PROJECT_ROOT / "config.yaml")
     ap.add_argument("--limit", type=int, help="only process the first N students (for testing)")
@@ -47,7 +48,7 @@ def main(argv=None) -> int:
     if hasattr(builder, "setup_logging"):
         builder.setup_logging(cfg["log"])
     try:
-        builder.run(cfg, args.category.upper(), limit=args.limit)
+        builder.run(cfg, args.category, limit=args.limit)
     except RunError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

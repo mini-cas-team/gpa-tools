@@ -335,25 +335,37 @@ publishes only with `--publish` or this command.
 | `--host` / `--port` | bind address, default `127.0.0.1:5001` |
 | `--debug` | Flask reloader and tracebacks |
 
-`/` is a welcome page that links every page. Pages have no title bar, except
+**Category names** may be several words: people type and see `BUSINESS ADMINISTRATION`,
+and everything stored or sent uses its id, the words joined by `_` (`BUSINESS_ADMINISTRATION`:
+`business_administration_gpa.csv`, the `BUSINESS_ADMINISTRATION_GPA` column, `<definitions-folder>/BUSINESS_ADMINISTRATION.json`,
+the cloud's keys, `?category=`). `category_builder/naming.py` converts both ways with no stored mapping
+(`category_id`, `category_label`; a typed `_` counts as a space): letters, digits and spaces, starting with a
+letter, at most 40 characters. The AI (drafting a definition, scoring courses) reads the words. Every
+`--category` (and `category_definition_builder`'s name, `admin definitions --set/--delete`) takes a quoted name:
+`--category "Business Administration"`.
+
+`/` is the *User Guide*, also opened by **Help** at the top right of every page
+(`/help`, `browser_view/templates/help.html`): what the application is
+for and, step by step, how to input transcripts, create a category, classify the courses
+and view the GPAs (transcripts only). Keep it in step with those pages. Pages have no title bar, except
 Upload Summary and Student Rank, whose title leads back to it. A left bar lists
-the pages in two groups.
-**Upload**: *Summary* (`/summary`), *Transcripts* (`/transcripts/ftp-upload`,
-the Upload tab below), *Recommendations* (`/letters/ftp-upload`) and *Profiles*
+the pages in two groups; each group's heading folds (▸, show more) or unfolds (▾, show less)
+its links, remembered in the browser, and the group holding the current page always shows.
+**Upload**: *Summary* (`/summary`), *Transcripts* with its two pages *PDF input*
+(`/transcripts/ftp-upload`) and *Category build* (`/transcripts/category-build`),
+the Upload tab below, *Recommendations* (`/letters/ftp-upload`) and *Profiles*
 (`/profiles/upload`). **View**: *Rank* (`/view/rank`), *Transcripts*
 (`/transcripts/view`), *Recommendations* (`/letters/view`) and *Profiles*
 (`/profiles/view`).
-`/transcripts` and the old `/transcripts/category-build` redirect to
-`/transcripts/ftp-upload`.
+`/transcripts` redirects to `/transcripts/ftp-upload`.
 
-**Upload tab** (Upload > Transcripts). Two panels side by side, each with
-its own scroll bar.
+**Upload tab** (Upload > Transcripts). Two pages, each its own entry in the left bar.
 
-- *Left, Transcripts Upload:* choose PDFs to upload, or leave it empty to convert every PDF
-  in `<input-folder>/transcripts`. Uploaded PDFs are saved there (they are input),
-  so View can open them. Each becomes `.txt` and `.common.json` in
-  `<work-folder>/transcripts`, as with `python -m upload`.
-- *Right, Category Build:* an action bar of **Builder** (dev only) and **Category**
+- *PDF input* (titled *Input Transcript PDFs*): two steps, put the PDFs in
+  `<input-folder>/transcripts` (the path is shown, with a Copy button), then click *here*,
+  which converts every PDF in the folder. Each becomes `.txt` and `.common.json` in
+  `<work-folder>/transcripts`, as with `python -m upload`; a successful run links to Category build.
+- *Category build:* an action bar of **Builder** (dev only) and **Category**
   (dropdowns), **Go**, **Update** and **Add**. Builder starts on `active-category-builder`.
   With no definitions yet, only Add is shown. Production and development work the same.
   - The dropdown shows the selected category's definition, read-only, whether it is
@@ -392,10 +404,11 @@ and their post_rank ranks combine into a score: 100 (very excellent), 90
 (excellent), 80 (very good), 70 (good) or 60 (normal); `–` when the student has
 no ranked letters.
 
-**Recommendations, Upload.** Choose letter PDFs, or leave it empty to take
-every PDF in `<input-folder>/letters`. A letter whose `<name>.txt` is already in
-`<work-folder>/letters` was ranked before and is skipped (not saved, not ranked
-again). New ones are saved in `<input-folder>/letters`; then, in the background
+**Recommendations, Upload** (titled *Input Recommendation Letters*). Like Transcripts PDF
+input, two steps: put the PDFs in `<input-folder>/letters` (shown, with a Copy button), then
+click *here*, which takes every PDF there. A letter whose `<name>.txt` is already in
+`<work-folder>/letters` was ranked before and is skipped (not ranked
+again). Then, in the background
 with a progress bar, each becomes `<work-folder>/letters/<name>.txt` and Jev ranks it
 *excellent*, *good* or *normal* (one `choice` question per letter, using the
 `category-builder: jev:` mode: the cloud server, or TypeSafe directly). The ranks are merged into
@@ -424,9 +437,9 @@ The same steps run from the command line:
 `<work-folder>/personal` into memory: `profile_load.PROFILES` is a dict keyed by file
 name (`adam_flores.json` → its JSON object). `load()` re-reads the folder and
 replaces the dict; a file that is not valid JSON, or not a JSON object, is left
-out and listed in `profile_load.ERRORS`. *Upload → Profiles* reads `.json` files (each one JSON object): the chosen
-ones, which are saved in `<input-folder>/personal`, or with none chosen every
-`*.json` already there. Each is saved as `<work-folder>/personal/<name>.json`, replacing
+out and listed in `profile_load.ERRORS`. *Upload → Profiles* (titled *Input Student Profiles*) has the same two steps: put the `.json` files
+(each one JSON object) in `<input-folder>/personal`, then click *here*, which reads every
+`*.json` there. Each is saved as `<work-folder>/personal/<name>.json`, replacing
 one of that name; nothing is written if any file is not a JSON object. A
 profile without an `institution` or `program` attribute gets it in the
 saved copy (`profile/enrich.py`, `FIELDS`), from the transcript whose

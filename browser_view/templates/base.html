@@ -72,12 +72,32 @@
   nav.side a {
     padding: .5rem .8rem; border-radius: 6px; color: var(--muted); text-decoration: none; font-weight: 600;
   }
-  nav.side a.sub + .group { margin-top: .8rem; }
-  nav.side .group { padding: .5rem .8rem; color: var(--fg); font-weight: 600; }
+  /* Upload and View: a heading button (▾ shows less, ▸ shows more) over its links. */
+  nav.side .group-items + .group { margin-top: .8rem; }
+  nav.side .group {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    padding: .5rem .8rem; border-radius: 6px; background: none; color: var(--fg);
+    font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+  }
+  nav.side .group:hover { background: var(--bg); }
+  nav.side .group .caret { font-size: .75rem; color: var(--muted); }
+  nav.side .group-items { display: flex; flex-direction: column; gap: .2rem; }
+  nav.side .group-items[hidden] { display: none; }
   nav.side a.sub { margin-left: .9rem; padding: .35rem .8rem; font-size: .88rem; font-weight: 500; }
+  nav.side .subgroup { margin-left: .9rem; padding: .35rem .8rem 0; font-size: .88rem; font-weight: 500; color: var(--fg); }
+  nav.side a.sub.deep { margin-left: 1.8rem; padding-top: .25rem; padding-bottom: .25rem; }
   nav.side a:hover { color: var(--fg); background: var(--bg); }
   nav.side a.active { color: var(--accent); background: var(--bg); box-shadow: inset 3px 0 var(--accent); }
   .layout > main { flex: 1; min-width: 0; padding: 0 1rem 2rem; }
+  /* Help: top right of every page, above the sticky title bar. */
+  a.help-link {
+    position: fixed; top: .45rem; right: 1rem; z-index: 30; display: inline-flex; align-items: center; gap: .35rem;
+    padding: .25rem .7rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+    color: var(--muted); font-size: .85rem; font-weight: 600; text-decoration: none;
+  }
+  a.help-link:hover, a.help-link[aria-current] { color: var(--accent); border-color: var(--accent); }
+  a.help-link .q { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%;
+    background: var(--accent); color: #fff; font-size: .75rem; }
   /* The side bar's cloud account: who this computer is signed in as, or Sign in. */
   nav.side .cloud { margin-top: auto; padding: .7rem .8rem 0; border-top: 1px solid var(--line); font-size: .8rem; color: var(--muted); }
   nav.side .cloud .who { display: block; color: var(--fg); overflow-wrap: anywhere; }
@@ -89,6 +109,14 @@
   dialog.small { width: min(27rem, calc(100vw - 2rem)); height: auto; }
   dialog.small form { padding: .4rem 1.2rem 1.2rem; }
   button:disabled { opacity: .6; cursor: progress; }
+  /* Upload pages (_input_steps.html): title, what it is for, two steps. */
+  .input-page { max-width: 46rem; }
+  .input-page .steps { margin: .8rem 0 0; padding-left: 1.3rem; line-height: 1.6; }
+  .input-page .steps li { margin: 0 0 .5rem; }
+  .input-page .steps code { overflow-wrap: anywhere; }
+  .input-page .copy { padding: .15rem .6rem; font-size: .8rem; margin-left: .4rem; }
+  .input-page a[aria-disabled="true"] { color: var(--muted); pointer-events: none; }
+  .input-page .next { font-weight: 600; }
   .status { margin: 1.4rem 0 0; }
   .status .ok { border-left: 3px solid #1a7f37; }
   .status .running { border-left: 3px solid var(--accent); }
@@ -283,27 +311,66 @@
       position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: .5rem 1rem;
       border-right: 0; border-bottom: 1px solid var(--line);
     }
-    nav.side a.sub { margin-left: 0; }
-    nav.side a.sub + .group { margin-top: 0; margin-left: .6rem; }
+    nav.side a.sub, nav.side a.sub.deep, nav.side .subgroup { margin-left: 0; }
+    nav.side .subgroup { padding-bottom: .35rem; }
+    nav.side .group { width: auto; gap: .4rem; }
+    a.help-link { position: absolute; }
+    nav.side .group-items { flex-direction: row; flex-wrap: wrap; align-items: center; }
+    nav.side .group-items + .group { margin-top: 0; margin-left: .6rem; }
   }
 </style>
 <div class="layout">
-  {% macro navlink(href, key, label) -%}
-    {% if tab == key %}<a href="{{ href }}" class="sub active" aria-current="page">{{ label }}</a>
-    {%- else %}<a href="{{ href }}" class="sub">{{ label }}</a>{% endif %}
+  {% macro navlink(href, key, label, cls="sub") -%}
+    {% if tab == key %}<a href="{{ href }}" class="{{ cls }} active" aria-current="page">{{ label }}</a>
+    {%- else %}<a href="{{ href }}" class="{{ cls }}">{{ label }}</a>{% endif %}
   {%- endmacro %}
   <nav class="side" aria-label="Pages">
-    <span class="group">Upload</span>
+    {% macro group(key, label) -%}
+    <button type="button" class="group" aria-expanded="true" aria-controls="nav-{{ key }}" data-group="{{ key }}" title="Show less">{{ label }}<span class="caret" aria-hidden="true">▾</span></button>
+    {%- endmacro %}
+    {{ group("upload", "Upload") }}
+    <div class="group-items" id="nav-upload">
     {{ navlink("/summary", "summary", "Summary") }}
-    {{ navlink("/transcripts/ftp-upload", "ftp-upload", "Transcripts") }}
+    <span class="subgroup">Transcripts</span>
+    {{ navlink("/transcripts/ftp-upload", "ftp-upload", "PDF input", "sub deep") }}
+    {{ navlink("/transcripts/category-build", "category-build", "Category build", "sub deep") }}
     {{ navlink("/letters/ftp-upload", "letters-upload", "Recommendations") }}
     {{ navlink("/profiles/upload", "profiles-upload", "Profiles") }}
-    <span class="group">View</span>
+    </div>
+    {{ group("view", "View") }}
+    <div class="group-items" id="nav-view">
     {{ navlink("/view/rank", "view-summary", "Rank") }}
     {# shown: every component in dev run_mode; in prod only those with data (app._shown_components) #}
     {% if "transcripts" in shown or tab == "view" %}{{ navlink("/transcripts/view", "view", "Transcripts") }}{% endif %}
     {% if "letters" in shown or tab == "letters-view" %}{{ navlink("/letters/view", "letters-view", "Recommendations") }}{% endif %}
     {% if "personal" in shown or tab == "profiles-view" %}{{ navlink("/profiles/view", "profiles-view", "Profiles") }}{% endif %}
+    </div>
+    <script>
+    // Upload / View fold: remembered in this browser (nav-folded), never folding
+    // the group that holds the current page. Runs before paint, so no flicker.
+    (() => {
+      let folded = [];
+      try { folded = JSON.parse(localStorage.getItem("nav-folded") || "[]"); } catch {}
+      const set = (button, open) => {
+        document.getElementById(button.getAttribute("aria-controls")).hidden = !open;
+        button.setAttribute("aria-expanded", open);
+        button.title = open ? "Show less" : "Show more";
+        button.querySelector(".caret").textContent = open ? "▾" : "▸";
+      };
+      document.querySelectorAll("nav.side button.group").forEach((button) => {
+        const items = document.getElementById(button.getAttribute("aria-controls"));
+        const current = !!items.querySelector("[aria-current=page]");
+        set(button, current || !folded.includes(button.dataset.group));
+        button.addEventListener("click", () => {
+          const open = button.getAttribute("aria-expanded") !== "true";
+          set(button, open);
+          folded = folded.filter((g) => g !== button.dataset.group);
+          if (!open) folded.push(button.dataset.group);
+          try { localStorage.setItem("nav-folded", JSON.stringify(folded)); } catch {}
+        });
+      });
+    })();
+    </script>
     {# cloud: jev in cloud mode (app._cloud): this computer's account, or Sign in #}
     {% if cloud %}<div class="cloud">
       {% if cloud.signed_in %}Cloud account<span class="who">{{ cloud.email or "signed in" }}</span>
@@ -316,6 +383,8 @@
       {% else %}Not signed in to the cloud<br><button type="button" id="cloud-sign-in">Sign in</button>{% endif %}
     </div>{% endif %}
   </nav>
+  <a href="/help" class="help-link" title="User Guide: how to input transcripts, build a category and view GPAs"
+     {%- if tab == "help" %} aria-current="page"{% endif %}><span class="q" aria-hidden="true">?</span>Help</a>
   <main class="{% block main_class %}{% endblock %}">
     {% if false %}{% block heading %}{% endblock %}{% endif %}
     {# A page sets a heading (Upload Summary, Student Rank) to get a title bar. #}

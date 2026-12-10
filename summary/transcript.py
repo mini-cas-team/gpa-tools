@@ -27,6 +27,7 @@ import logging
 from pathlib import Path
 
 import category_builder
+from category_builder.naming import category_label
 from summary import ABS, Filter, FilterSpec, RankItem, filtered, range_filters, range_params
 
 log = logging.getLogger(__name__)
@@ -56,19 +57,19 @@ DEFAULT_CATEGORY = "STEM"  # Student Rank's Transcript column, when the builder 
 
 
 def source_label(by: str, category: str) -> str:
-    """category-pct, stem -> "STEM CRS %"."""
-    return SOURCES[by][1].format(CAT=category.upper(), cat=category.lower())
+    """category-pct, stem -> "STEM CRS %" (a multi-word id shows its words: "BUSINESS ADMIN GPA")."""
+    return SOURCES[by][1].format(CAT=category_label(category.upper()), cat=category.lower())
 
 
 def source_hint(by: str, category: str) -> str:
     """category-gpa, stem -> "GPA (0–4) of the applicant's STEM courses"."""
-    return SOURCE_HINTS[by].format(CAT=category.upper())
+    return SOURCE_HINTS[by].format(CAT=category_label(category.upper()))
 
 
 def description(category: str = "") -> str:
     """The Transcript column's meaning, for ``category`` ("": the chosen one)."""
     return (f"The applicant's academic record: GPAs from their transcript's courses,"
-            f" for the {category.upper() or 'chosen'} category")
+            f" for the {category_label(category.upper()) or 'chosen'} category")
 
 
 # source -> (its query-parameter prefix, its highest value): ?gpa_min=&gpa_max= ...
@@ -118,7 +119,7 @@ class Transcript(ABS):
         self.column = self.csv_columns[by]
         self.title = "Transcript"
         self.description = description(self.category)
-        self.folded_title = f"{self.category}/ALL/%"  # the sub-columns folded into one
+        self.folded_title = f"{category_label(self.category)}/ALL/%"  # the sub-columns folded into one
         work = category_builder.transcripts_folder(cfg)
         self.gpa_csv = category_builder.folder(cfg, builder) / f"{self.category.lower()}_gpa.csv"
         self.transcripts: list[dict] = []  # every uploaded transcript's common JSON

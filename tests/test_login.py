@@ -152,7 +152,8 @@ def test_no_side_bar_account_without_cloud_mode(tmp_path, gpa_tools_home):
     config = tmp_path / "config.yaml"
     config.write_text(f"input-folder: {tmp_path / 'in'}\nwork-folder: {tmp_path / 'work'}\n")
     page = create_app(config).test_client().get("/").get_data(as_text=True)
-    assert "sign-in-dialog" not in page and "Not signed in" not in page
+    nav = page[page.index('<nav class="side"'):page.index("</nav>")]
+    assert "sign-in-dialog" not in page and "Not signed in" not in nav
 
 
 def test_other_sites_cannot_use_the_app(app_client):

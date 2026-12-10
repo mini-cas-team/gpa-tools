@@ -1,39 +1,22 @@
 {% extends "base.html" %}
 
-{% block title %}Transcripts and Recommendation Letters — profiles upload{% endblock %}
+{% block title %}Input Student Profiles{% endblock %}
 
 {% block body %}
-<section aria-labelledby="profiles-heading" class="help">
-<h2 id="profiles-heading" style="margin-top:0">Profiles Upload</h2>
-<form id="profiles-form" method="post" action="/profiles/upload" enctype="multipart/form-data">
-  <fieldset>
-    <legend>Student profiles</legend>
-    <label for="profile-files">Upload profiles</label>
-    <input type="file" id="profile-files" name="profiles" accept=".json" multiple>
-    <p class="hint">One <code>&lt;name&gt;.json</code> per student, holding one JSON object.
-      Leave empty to take every <code>.json</code> already in <code>{{ folder }}</code>,
-      <code>&lt;input-folder&gt;/personal</code> in config.yaml.</p>
-  </fieldset>
+{# Upload > Profiles: load the .json profiles in <input-folder>/personal. #}
+{% from "_input_steps.html" import input_steps %}
+<section class="input-page" aria-labelledby="profiles-heading">
+{{ input_steps("profiles-heading", "Input Student Profiles",
+               "Input student profiles into the application: one <name>.json file per student, holding one JSON object. A profile without an institution or program gets it from the student's transcript.",
+               ".json files", state, "profiles-form", "/profiles/upload", "profiles-folder", "profiles-input") }}
 
-  <fieldset>
-    <legend>Output</legend>
-    <p class="hint" style="margin-top:0">Each becomes <code>&lt;name&gt;.json</code> in
-      <code>{{ work }}</code>, replacing one of that name; uploaded
-      files are saved in <code>{{ folder }}</code>. The files in <code>{{ work }}</code> are what View → Profiles,
-      Summary and Rank read. Nothing is written if any file is not a JSON object.
-      A profile without an <code>institution</code> or <code>program</code> gets it from
-      the transcript whose student name is the profile's <code>name</code>; the
-      input file itself is not changed.</p>
-  </fieldset>
-  <button type="submit">Upload</button>
-</form>
 <div id="profiles-status" class="status" role="status" aria-live="polite" hidden></div>
 </section>
 
 <script>
 (() => {
   const form = document.getElementById("profiles-form");
-  const button = form.querySelector("button[type=submit]");
+  const link = document.getElementById("profiles-input");
   const status = document.getElementById("profiles-status");
 
   // textContent throughout: messages carry file names.
@@ -63,10 +46,11 @@
     status.hidden = false;
   }
 
-  form.addEventListener("submit", async (event) => {
+  link.addEventListener("click", async (event) => {
     event.preventDefault();
-    button.disabled = true;
-    show("running", "Uploading…");
+    if (link.getAttribute("aria-disabled") === "true") return;
+    link.setAttribute("aria-disabled", "true");
+    show("running", "Inputting…");
     try {
       const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
       const data = await response.json().catch(() => ({ error: `server returned ${response.status}` }));
@@ -79,11 +63,10 @@
         `Saved ${data.saved.length} .json file(s); ${data.loaded} profile(s) loaded` +
         (filled ? `; ${filled} filled in from their transcript` : "") + ".",
         [...skipped, ...unmatched], { href: "/profiles/view", text: "View profiles" });
-      form.reset();
     } catch (err) {
       show("error", `Error: ${err.message}`);
     } finally {
-      button.disabled = false;
+      link.removeAttribute("aria-disabled");
     }
   });
 })();

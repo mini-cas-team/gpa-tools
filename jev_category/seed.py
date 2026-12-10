@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from category_builder.definitions import Definitions
+from category_builder.naming import category_arg
 
 from . import builder
 from .client import JevError, _post
@@ -29,7 +30,7 @@ CHUNK = 400  # the server's per-request limit for seeding
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--category", required=True)
+    ap.add_argument("--category", required=True, type=category_arg, help="category name, e.g. STEM or \"Business Administration\"")
     ap.add_argument("--definition", action="store_true", help="also publish the definition")
     ap.add_argument("--config", type=Path, default=Path("config.yaml"))
     ap.add_argument("--admin-token-env", default="GPA_TOOLS_CLOUD_ADMIN_TOKEN")

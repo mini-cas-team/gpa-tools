@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}User Guide{% endblock %}
+{% block heading %}User Guide{% endblock %}
+
+{% block body %}
+<style>
+  .guide { max-width: 52rem; line-height: 1.6; }
+  .guide h2 { margin: 2.2rem 0 .6rem; padding-top: .4rem; border-top: 1px solid var(--line); }
+  .guide h2:first-of-type { border-top: 0; margin-top: 0; padding-top: 0; }
+  .guide h3 { margin: 1.4rem 0 .4rem; font-size: 1.02rem; }
+  .guide p, .guide li { font-size: .95rem; }
+  .guide ol, .guide ul { padding-left: 1.4rem; }
+  .guide li { margin: .25rem 0; }
+  .guide .key { border-left: 3px solid var(--accent); }
+  .guide .key p { margin: 0 0 .4rem; }
+  .guide .key p:last-child { margin: 0; }
+  .guide .toc { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: 0 0 1.6rem; font-size: .9rem; }
+  .guide .step { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; margin-right: .45rem;
+    border-radius: 50%; background: var(--accent); color: #fff; font-size: .85rem; vertical-align: .1rem; }
+  .guide .flow { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin: .8rem 0 0; font-size: .9rem; }
+  .guide .flow span.box { padding: .3rem .7rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  .guide .flow span.arrow { color: var(--muted); }
+  .guide table { margin: .6rem 0; }
+  .guide td:first-child { white-space: nowrap; font-weight: 600; }
+  .guide .tip { font-size: .88rem; color: var(--muted); }
+</style>
+
+<article class="guide">
+
+<nav class="toc" aria-label="Contents">
+  <a href="#purpose">What it does</a>
+  <a href="#before">Before you start</a>
+  <a href="#input">1. Input transcripts</a>
+  <a href="#category">2. Choose or create a category</a>
+  <a href="#classify">3. Classify the courses</a>
+  <a href="#view">4. View the GPAs</a>
+  <a href="#tips">Tips</a>
+</nav>
+
+<h2 id="purpose">What the application does</h2>
+<p>It analyses each student's GPA <strong>by category</strong>: not just the overall GPA on the
+  transcript, but the GPA of only the courses that matter for a field, such as
+  <strong>STEM</strong>, <strong>LAW</strong>, <strong>MEDICAL</strong> or <strong>BUSINESS</strong>.
+  Two students with the same overall GPA can look very different once you see how they did in
+  the courses that count for your program.</p>
+
+<div class="panel key">
+  <p><strong>The key point: you decide what a category means, and AI does the reading.</strong></p>
+  <ul>
+    <li><strong>Any category you need.</strong> Type a name of one or more words, like
+      <em>ARCHITECTURE</em>, <em>DATA SCIENCE</em> or <em>BUSINESS ADMINISTRATION</em>. You are not limited to a fixed list.</li>
+    <li><strong>AI defines it.</strong> An AI assistant writes a clear definition of the category:
+      which subjects belong in it and which do not. You can read it, and change it to fit your own view.</li>
+    <li><strong>AI classifies every course.</strong> AI reads each course on every transcript and decides,
+      against that definition, whether the course is in the category. No one has to go through course
+      lists by hand, and every student is judged by the same rule.</li>
+  </ul>
+</div>
+
+<p>For each student and category you get three numbers:</p>
+<table>
+  <tbody>
+    <tr><td>Category GPA</td><td>The GPA of only the courses in the category, on a common 0–4 scale.</td></tr>
+    <tr><td>All-courses GPA</td><td>The GPA of every graded course, on the same 0–4 scale, so schools with different grading compare fairly.</td></tr>
+    <tr><td>Category %</td><td>How much of the student's study was in the category: category courses as a share of all courses.</td></tr>
+  </tbody>
+</table>
+
+<div class="flow" aria-label="The four steps">
+  <span class="box">1. Input transcript PDFs</span><span class="arrow">→</span>
+  <span class="box">2. Choose or create a category</span><span class="arrow">→</span>
+  <span class="box">3. Classify the courses (Go)</span><span class="arrow">→</span>
+  <span class="box">4. View and rank the GPAs</span>
+</div>
+
+<h2 id="before">Before you start</h2>
+<ul>
+  <li><strong>Sign in.</strong> The bottom of the left side bar shows your cloud account. If it says
+    <em>Not signed in</em>, click <strong>Sign in</strong> and use your email and password. Defining and
+    classifying use the cloud, so they need you to be signed in.</li>
+  <li><strong>One computer at a time.</strong> An account works on one computer at a time. If the side bar
+    says the account is in use on another computer, wait until it is free (30 minutes after that computer's
+    last action).</li>
+  <li><strong>Transcript PDFs must contain text.</strong> PDFs exported or downloaded from a school system work.
+    A scanned paper (a picture of a page) cannot be read.</li>
+</ul>
+
+<h2 id="input"><span class="step">1</span>Input the transcripts</h2>
+<p>Page: <a href="/transcripts/ftp-upload">Upload → Transcripts → PDF input</a>.</p>
+<ol>
+  <li>Copy the students' transcript PDFs into the folder the page shows. <strong>Copy path</strong> copies
+    the folder's location, so you can paste it into your file manager. Name each file after its student,
+    for example <code>adam_flores.pdf</code>: the file name is how the application tells students apart.</li>
+  <li>Click <strong>here</strong>. Every PDF in the folder is read: the student's name, school and program,
+    and each course with its term, credits and grade. Grades are turned into the common 0–4 scale using the
+    transcript's own grading key.</li>
+  <li>The result lists each PDF. A line with a note (for example, a grade the key did not explain) is worth a
+    look, but the transcript is still input. A PDF that failed is listed with the reason.</li>
+</ol>
+<p class="tip">Added more PDFs later? Copy them in and click <strong>here</strong> again. A PDF input again replaces
+  its earlier result. Then run step 3 again so the new students get their GPAs.</p>
+
+<h2 id="category"><span class="step">2</span>Choose or create a category</h2>
+<p>Page: <a href="/transcripts/category-build">Upload → Transcripts → Category build</a>.</p>
+
+<h3>Use an existing category</h3>
+<p>Pick it in the <strong>Category</strong> dropdown. Its definition is shown under the bar, with where it came
+  from: <em>shared</em> (written by AI, used by every account) or <em>this account's own</em>. Read the definition:
+  it is exactly what AI will use to decide which courses count.</p>
+
+<h3>Create a new category</h3>
+<ol>
+  <li>Click <strong>Add</strong>, type the name and click <strong>Go</strong>. A name may be one word
+    (<code>BUSINESS</code>) or several (<code>Business Administration</code>): letters, digits and spaces,
+    up to 40 characters. Upper or lower case does not matter; it is shown in capitals.</li>
+  <li>If the category already exists on the server, you get its shared definition at once. Otherwise an AI assistant
+    drafts one; this takes about a minute, and the progress line shows what it is doing.</li>
+  <li>The new category is selected, with its definition shown. Read it before you go on.</li>
+</ol>
+
+<h3>Change a definition to fit your program</h3>
+<ol>
+  <li>Select the category and click <strong>Update</strong>. The definition becomes editable.</li>
+  <li>Edit the text: say plainly what is in and what is out. For example, for MEDICAL you might add
+    <em>"Psychology counts; veterinary courses do not."</em></li>
+  <li>Click <strong>Confirm</strong>. The text becomes your account's own version, used on every computer of your
+    account; other accounts keep the shared one. <strong>Reset</strong> goes back to the shared definition, and
+    <strong>Cancel</strong> leaves it unchanged.</li>
+</ol>
+<p class="tip">Each account has a limited number of <strong>Adds and Updates</strong> (3 unless the owner changes it), counted
+  together; the panel shows how many are left. Adding a category the server already has does not use one.</p>
+
+<h2 id="classify"><span class="step">3</span>Classify the courses</h2>
+<p>Still on <a href="/transcripts/category-build">Category build</a>, with the category selected:</p>
+<ol>
+  <li>Click <strong>Go</strong>. AI reads every course of every student and decides whether it belongs in the category,
+    using the definition you just read. It works in the background, with a progress bar and the time left; you can
+    open other pages meanwhile.</li>
+  <li>When it is done, each student has a category GPA, an all-courses GPA and a category %. Click
+    <strong>Open in View</strong> to see them.</li>
+</ol>
+<p class="tip">Courses already classified for this definition are remembered, so running Go again (for example after adding
+  transcripts) only asks about the new courses and is quick. After an Update, Go classifies again with the new text.</p>
+
+<h2 id="view"><span class="step">4</span>View the GPAs</h2>
+<p>There are two views. Use <strong>View → Transcripts</strong> to look at one category in detail and check the classification,
+  and <strong>View → Rank</strong> to rank and filter students.</p>
+
+<h3>View → Transcripts: one category, every student</h3>
+<p>Page: <a href="/transcripts/view">View → Transcripts</a>.</p>
+<ul>
+  <li><strong>Category</strong> picks which category to show. Switch it to compare the same students under STEM, then
+    BUSINESS, and so on.</li>
+  <li>The table lists every student with institution, program, <strong>category GPA</strong>, <strong>all-courses GPA</strong>,
+    the number of category courses, total courses and the category %. It opens sorted by category GPA, highest first;
+    click any column name to sort by it.</li>
+  <li><strong>Min courses</strong> hides students with fewer category courses than the number you type, so a student
+    with one lucky A is not ranked first. The line under the table says how many are shown.</li>
+  <li><strong>Click a student's name</strong> to open their details: every course, with a ✓ for each course in the
+    category and whether it counts toward the GPA, next to the transcript PDF itself. This is where you check
+    AI's decisions. If a course is classified the wrong way, make the definition clearer with
+    <strong>Update</strong> and run <strong>Go</strong> again.</li>
+</ul>
+
+<h3>View → Rank: rank and filter</h3>
+<p>Page: <a href="/view/rank">View → Rank</a> (Student Rank).</p>
+<ul>
+  <li>The <strong>Transcript</strong> column has three sub-columns for the chosen category, for example
+    <em>STEM GPA</em>, <em>ALL GPA</em> and <em>STEM CRS %</em>. Click any heading to sort by it.</li>
+  <li>In <strong>Config</strong> on the right, click <strong>Transcript</strong> to choose the <strong>Category</strong>,
+    what to <strong>Rank by</strong>, and a from–to <strong>Filter</strong> for each value. For example: STEM GPA from 3.5,
+    STEM CRS % from 40. Click <strong>Apply</strong>.</li>
+  <li>A filter never removes a student: a value outside the range shows as <code>–</code>. Switch the table from
+    <strong>All</strong> to <strong>Valid</strong> to list only the students who pass every filter: your short list.</li>
+  <li><strong>Ask AI</strong>: instead of setting numbers yourself, type what you want in plain words, for example
+    <em>"STEM GPA at least 3.5 and at least a third of their courses in STEM"</em>. AI sets the filters for you, and
+    tells you what it did.</li>
+  <li>The arrow on the Transcript heading folds its three sub-columns into one, to save room.</li>
+</ul>
+
+<h2 id="tips">Tips</h2>
+<ul>
+  <li><strong>The definition is everything.</strong> The clearer it says what is in and what is out, the better the
+    classification. Borderline subjects (statistics in BUSINESS, psychology in MEDICAL) are worth naming.</li>
+  <li><strong>Compare categories.</strong> Build several categories for the same students. A student strong in STEM may be
+    average in BUSINESS; the category GPA shows it, the overall GPA does not.</li>
+  <li><strong>Look at the category %</strong> with the GPA. A high category GPA from very few courses says less than a
+    good one across most of the transcript.</li>
+  <li><strong>New transcripts:</strong> step 1 again, then <strong>Go</strong> again for each category you use.</li>
+</ul>
+
+</article>
+{% endblock %}

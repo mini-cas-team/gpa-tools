@@ -145,6 +145,8 @@ def test_left_bar_has_the_recommendations_items(client):
     body = client.get("/letters/ftp-upload").get_data(as_text=True)
     assert 'href="/letters/ftp-upload" class="sub active" aria-current="page">Recommendations' in body
     assert 'href="/letters/view" class="sub">Recommendations' in body
+    assert ">Input Recommendation Letters</h2>" in body and 'type="file"' not in body
+    assert 'Click <a href="#" id="letters-input" role="button">here</a> to input.' in body
     view = client.get("/letters/view").get_data(as_text=True)
     assert 'href="/letters/view" class="sub active" aria-current="page">Recommendations' in view
 

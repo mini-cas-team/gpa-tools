@@ -131,7 +131,7 @@
       <label for="category">Category</label>
       <select id="category" name="category" {% if not categories %}disabled{% endif %}>
         {% for name in categories %}
-          <option value="{{ name }}" {% if name == selected %}selected{% endif %}>{{ name }}</option>
+          <option value="{{ name }}" {% if name == selected %}selected{% endif %}>{{ name|cat_label }}</option>
         {% endfor %}
       </select>
       {% if not categories %}<p class="hint">This builder has no results yet.</p>{% endif %}
@@ -283,7 +283,7 @@
   const hints = {{ source_hints|tojson }};  // by -> its hover text, "{CAT}" for the category
   function relabel() {
     const cat = categorySelect.value || "category";
-    const fill = (text) => text.replaceAll("{CAT}", cat.toUpperCase()).replaceAll("{cat}", cat.toLowerCase());
+    const fill = (text) => text.replaceAll("{CAT}", cat.toUpperCase().replace(/_/g, " ")).replaceAll("{cat}", cat.toLowerCase());
     for (const span of dialog.querySelectorAll("[data-source]")) {
       span.textContent = fill(labels[span.dataset.source]);
       span.title = fill(hints[span.dataset.source]);

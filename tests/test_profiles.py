@@ -101,7 +101,9 @@ def test_view_with_no_profiles_says_so(tmp_path):
 def test_upload_reads_profile_files_and_saves_json(client, folder, inbox):
     page = client.get("/profiles/upload").get_data(as_text=True)
     assert 'href="/profiles/upload" class="sub active" aria-current="page">Profiles' in page
-    assert 'accept=".json"' in page
+    assert ">Input Student Profiles</h2>" in page and 'accept=".json"' not in page
+    assert f'Put the .json files in the <code id="profiles-folder">{inbox}</code>' in page
+    assert 'Click <a href="#" id="profiles-input" role="button">here</a> to input.' in page
     r = client.post("/profiles/upload", data={"profiles": [
         (io.BytesIO(b'{"name": "Cy"}'), "../cy.json")]}, content_type="multipart/form-data")
     assert r.status_code == 200

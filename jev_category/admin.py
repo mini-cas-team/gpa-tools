@@ -22,6 +22,8 @@ import sys
 import urllib.parse
 from pathlib import Path
 
+from category_builder.naming import category_arg
+
 from .client import JevError, _post
 from .login import _cloud_url
 
@@ -80,8 +82,8 @@ def main(argv=None) -> int:
     sub.add_parser("revoke-key", help="stop one computer (its key id, from users)").add_argument("id")
     d = sub.add_parser("definitions", help="the shared definitions and each email's private ones")
     act = d.add_mutually_exclusive_group()
-    act.add_argument("--set", metavar="CAT", help="set CAT's shared text (with --text)")
-    act.add_argument("--delete", metavar="CAT", help="delete CAT's shared text")
+    act.add_argument("--set", metavar="CAT", type=category_arg, help="set CAT's shared text (with --text)")
+    act.add_argument("--delete", metavar="CAT", type=category_arg, help="delete CAT's shared text")
     d.add_argument("--text", help="the shared text for --set")
     args = ap.parse_args(argv)
 
@@ -113,7 +115,7 @@ def main(argv=None) -> int:
             r = call(f"/v1/admin/keys/{urllib.parse.quote(args.id)}", method="DELETE")
             print(f"key {r['id']} {'revoked' if r['revoked'] else 'was already revoked'}")
         elif args.set or args.delete:
-            cat = urllib.parse.quote((args.set or args.delete).strip().upper())
+            cat = urllib.parse.quote(args.set or args.delete)
             if args.set:
                 if not (args.text or "").strip():
                     raise SystemExit("--set needs --text \"the definition\"")

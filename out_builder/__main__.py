@@ -9,6 +9,7 @@ from pathlib import Path
 import yaml
 
 import category_builder
+from category_builder.naming import category_arg
 
 from . import publish
 
@@ -18,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m out_builder",
                                  description="Copy a builder's <cat>_gpa.csv to out-folder.")
-    ap.add_argument("--category", required=True, help="category name, e.g. STEM")
+    ap.add_argument("--category", required=True, type=category_arg, help="category name, e.g. STEM or \"Business Administration\"")
     ap.add_argument("--builder", choices=category_builder.names(),
                     help="default: active-category-builder")
     ap.add_argument("--config", type=Path, default=PROJECT_ROOT / "config.yaml")
