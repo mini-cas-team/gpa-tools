@@ -16,7 +16,7 @@ config.yaml.  ``mode`` says how Jev is reached:
     category-builder:
       jev:
         mode: direct
-        cloud-url: https://gpa-tools-jev.<account>.workers.dev
+        cloud-url: https://gpa-tools.<account>.workers.dev
         cloud-token-env: GPA_TOOLS_CLOUD_TOKEN
         model: jev-1.14.0
         api-url: https://api.typesafe.ai/v1/systemone

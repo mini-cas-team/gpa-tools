@@ -180,7 +180,9 @@ def test_view_shows_every_student_with_a_min_courses_filter(client, folders):
     # No ranking server-side: Bob is listed; the filter (default from config) hides him.
     assert 'data-file="bob.pdf"' in body and 'data-courses="1"' in body
     assert 'id="min-courses"' in body and 'value="3"' in body
-    assert '<option value="jev" selected>' in body
+    # No Builder dropdown; the form carries the active builder.
+    assert 'id="builder"' not in body and "Builder</label>" not in body
+    assert '<input type="hidden" name="builder" value="jev">' in body
     assert "Held back" not in body
 
 

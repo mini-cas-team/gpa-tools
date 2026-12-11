@@ -7,11 +7,11 @@ The easy way is the installer on the cloud server (git and Python 3.14/3.12 must
 installed first):
 
 ```
-curl -fsSL https://gpa-tools-jev.johnprofessional132.workers.dev/install.sh | bash          # Linux, macOS
-irm https://gpa-tools-jev.johnprofessional132.workers.dev/install.ps1 | iex                 # Windows PowerShell
+curl -fsSL https://gpa-tools.gpacatana.workers.dev/install.sh | bash          # Linux, macOS
+irm https://gpa-tools.gpacatana.workers.dev/install.ps1 | iex                 # Windows PowerShell
 ```
 
-It clones `prod` and runs the scripts below in order; `https://gpa-tools-jev.johnprofessional132.workers.dev/SKILL.md` is the same for
+It clones `prod` and runs the scripts below in order; `https://gpa-tools.gpacatana.workers.dev/SKILL.md` is the same for
 an AI agent. The installers are kept in the private repo gpa-tools-cloud (`public/`)
 and call these scripts' options, so keep those stable.
 

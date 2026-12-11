@@ -4,14 +4,8 @@
 
 {% block body %}
 <form id="view-form" method="get" action="/transcripts/view" class="view-controls">
-  <div>
-    <label for="builder">Builder</label>
-    <select id="builder" name="builder">
-      {% for name in builders %}
-        <option value="{{ name }}" {% if name == builder %}selected{% endif %}>{{ name }}</option>
-      {% endfor %}
-    </select>
-  </div>
+  {# No Builder choice: the page shows the active builder's results (?builder= still picks another). #}
+  <input type="hidden" name="builder" value="{{ builder }}">
   <div>
     <label for="category">Category</label>
     <select id="category" name="category" {% if not categories %}disabled{% endif %}>
@@ -87,14 +81,8 @@
 
 <script>
 (() => {
-  // Picking a builder or category is the whole interaction, so load it straight away.
-  for (const id of ["builder", "category"]) {
-    document.getElementById(id).addEventListener("change", (e) => {
-      // A new builder has its own categories; let the server pick the first.
-      if (id === "builder") document.getElementById("category").disabled = true;
-      e.target.form.submit();
-    });
-  }
+  // Picking a category is the whole interaction, so load it straight away.
+  document.getElementById("category").addEventListener("change", (e) => e.target.form.submit());
 
   const table = document.getElementById("ranking");
   if (!table) return;

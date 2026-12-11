@@ -68,7 +68,7 @@ def test_template_is_valid_yaml_with_every_key():
     assert list(cfg["category-builder"]) == ["jev"]
     assert "model" not in cfg["category-definer"] and "ollama" not in configure.TEMPLATE.lower()
     assert cfg["category-builder"]["jev"] == {
-        "mode": "cloud", "cloud-url": "https://gpa-tools-jev.johnprofessional132.workers.dev", "cloud-token-env": "GPA_TOOLS_CLOUD_TOKEN",
+        "mode": "cloud", "cloud-url": "https://gpa-tools.gpacatana.workers.dev", "cloud-token-env": "GPA_TOOLS_CLOUD_TOKEN",
         "model": "jev-1.14.0", "api-url": "https://api.typesafe.ai/v1/systemone",
         "api-key-env": "GPA_TOOLS_KEY", "threshold": 0.5, "batch-size": 20}
     assert cfg["active-category-builder"] == "jev" and cfg["run_mode"] == "prod"

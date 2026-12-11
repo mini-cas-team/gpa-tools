@@ -38,18 +38,18 @@ Production: install git and Python 3.14 or 3.12 first, then run the installer
 from the gpa-tools cloud server (run it again later to update):
 
 ```bash
-curl -fsSL https://gpa-tools-jev.johnprofessional132.workers.dev/install.sh | bash             # Linux (Ubuntu), macOS
+curl -fsSL https://gpa-tools.gpacatana.workers.dev/install.sh | bash             # Linux (Ubuntu), macOS
 ```
 
 ```powershell
-irm https://gpa-tools-jev.johnprofessional132.workers.dev/install.ps1 | iex                    # Windows PowerShell
+irm https://gpa-tools.gpacatana.workers.dev/install.ps1 | iex                    # Windows PowerShell
 ```
 
 It clones `prod` into `~/gpa-tools`, builds the venv, installs pdftotext if missing,
 writes config.yaml (data in `~/gpa-tools-data`) and signs this computer in with
 your gpa-tools account: your email and password. Make the account first, on the
-cloud server's [account page](https://gpa-tools-jev.johnprofessional132.workers.dev/account). With an AI agent (Claude
-Code, Codex, ...), point it at `https://gpa-tools-jev.johnprofessional132.workers.dev/SKILL.md`, the same install as a skill (Claude
+cloud server's [account page](https://gpa-tools.gpacatana.workers.dev/account). With an AI agent (Claude
+Code, Codex, ...), point it at `https://gpa-tools.gpacatana.workers.dev/SKILL.md`, the same install as a skill (Claude
 Code: save it as `~/.claude/skills/install-gpa-tools/SKILL.md`). The installers live
 in the private repo gpa-tools-cloud (`public/`), not here.
 
@@ -119,7 +119,7 @@ active-category-builder: jev # the default in the Upload and View tabs and the C
 category-builder:            # one section per builder
   jev:
     mode: cloud              # cloud: the gpa-tools cloud server holds the TypeSafe key; direct: TypeSafe with the key below (development)
-    cloud-url: https://gpa-tools-jev.johnprofessional132.workers.dev
+    cloud-url: https://gpa-tools.gpacatana.workers.dev
     cloud-token-env: GPA_TOOLS_CLOUD_TOKEN   # optional override; the token is ~/.gpa-tools/client_token
     model: jev-1.14.0        # mode direct only; a version pins it; `jev-latest` follows new releases
     api-url: https://api.typesafe.ai/v1/systemone
@@ -589,7 +589,7 @@ request (`jev_core/fixtures.json`).
 
 ### Running it
 
-The server is deployed at `https://gpa-tools-jev.johnprofessional132.workers.dev`.
+The server is deployed at `https://gpa-tools.gpacatana.workers.dev`.
 Its code, deploy steps and a local test server (`npm start`, port 8787) are in the
 private repo `gpa-tools-cloud`; a laptop needs none of it.
 
@@ -602,7 +602,7 @@ private repo `gpa-tools-cloud`; a laptop needs none of it.
 category-builder:
   jev:
     mode: cloud                        # direct: TypeSafe itself, with the key in api-key-env (development)
-    cloud-url: https://gpa-tools-jev.johnprofessional132.workers.dev   # the owner's local test server: http://127.0.0.1:8787
+    cloud-url: https://gpa-tools.gpacatana.workers.dev   # the owner's local test server: http://127.0.0.1:8787
     cloud-token-env: GPA_TOOLS_CLOUD_TOKEN
 ```
 

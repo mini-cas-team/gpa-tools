@@ -114,8 +114,8 @@ Tell the user:
   3.12 used when it's the only supported one; uv when neither was there)
 - what was installed, and the test result
 - what's still missing for a working app. On the `prod` branch: run
-  the installer next (`curl -fsSL https://gpa-tools-jev.johnprofessional132.workers.dev/install.sh | bash`, Windows
-  `irm https://gpa-tools-jev.johnprofessional132.workers.dev/install.ps1 | iex`) for
+  the installer next (`curl -fsSL https://gpa-tools.gpacatana.workers.dev/install.sh | bash`, Windows
+  `irm https://gpa-tools.gpacatana.workers.dev/install.ps1 | iex`) for
   pdftotext, `config.yaml` folders, the jev builder and this laptop's cloud
   token (it skips the venv, which is now done). On `master` (a developer): make
   config.yaml with `$PY install/configure.py --data <folder>` and set
