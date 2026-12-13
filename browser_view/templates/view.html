@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Transcripts and Recommendation Letters — view{% endblock %}
+{% block title %}Transcripts{% if "letters" in enabled %} and Recommendation Letters{% endif %} — view{% endblock %}
 
 {% block body %}
 <form id="view-form" method="get" action="/transcripts/view" class="view-controls">

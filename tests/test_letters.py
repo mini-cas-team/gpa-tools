@@ -43,7 +43,7 @@ def jev(monkeypatch):
     return fake
 
 
-CONFIG = "input-folder: {tmp}/in\nwork-folder: {tmp}/work\n"
+CONFIG = "input-folder: {tmp}/in\nwork-folder: {tmp}/work\nrun_mode: dev\n"  # letters are off in prod
 
 
 @pytest.fixture
@@ -338,21 +338,15 @@ def test_student_key_strips_only_the_letter_suffix():
     assert student_key("ann.pdf") == "ann"
 
 
-@pytest.mark.parametrize("mode, shown", [("dev", True), ("prod", False), (None, False)])
-def test_jev_rank_and_confidence_only_in_dev_run_mode(tmp_path, letters, mode, shown):
+def test_the_student_dialog_has_jev_s_own_rank_and_confidence(tmp_path, letters):
     folder, config, work = letters
     pdfs = tmp_path / "in" / "transcripts"
     pdfs.mkdir()
     (pdfs / "ann.pdf").write_bytes(b"%PDF ann")
-    config.write_text(CONFIG.format(tmp=tmp_path) + (f"run_mode: {mode}\n" if mode else ""))
     rank_letters.write_ranks(work / RANKS_CSV, [("ann_letter1.txt", "excellent", 0.55)])
     client = create_app(config).test_client()
     letter = client.get("/transcripts/view/student", query_string={"file": "ann.pdf"}).get_json()["letters"][0]
-    assert letter["rank"] == "good"
-    if shown:
-        assert letter["jev_rank"] == "excellent" and letter["confidence"] == 0.55
-    else:
-        assert "jev_rank" not in letter and "confidence" not in letter
+    assert (letter["rank"], letter["jev_rank"], letter["confidence"]) == ("good", "excellent", 0.55)
 
 
 def test_every_view_page_has_whole_scripts(client):

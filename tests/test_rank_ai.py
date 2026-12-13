@@ -37,7 +37,7 @@ def cfg(tmp_path):
     (work / "jev" / "stem_gpa.csv").write_text("\n".join(rows) + "\n")
     (work / "jev" / "law_gpa.csv").write_text("student,LAW_GPA,file\n")
     config = tmp_path / "config.yaml"
-    config.write_text(f"input-folder: {inp}\nwork-folder: {work}\nlog-folder: {tmp_path / 'log'}\n"
+    config.write_text(f"run_mode: dev\ninput-folder: {inp}\nwork-folder: {work}\nlog-folder: {tmp_path / 'log'}\n"
                       "active-category-builder: jev\nrank-ai:\n  providers: [fake]\n")
     return {"input-folder": str(inp), "work-folder": str(work), "log-folder": str(tmp_path / "log"),
             "rank-ai": {"providers": ["fake"]}, "config": config}

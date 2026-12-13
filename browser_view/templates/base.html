@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Transcripts and Recommendation Letters{% endblock %}</title>
+<title>{% block title %}Transcripts{% if "letters" in enabled %} and Recommendation Letters{% endif %}{% endblock %}</title>
 <style>
   :root {
     --bg: #ffffff; --fg: #1a1c1e; --muted: #5c6269; --line: #d8dce0;
@@ -66,7 +66,7 @@
   .layout { display: flex; min-height: 100vh; }
   nav.side {
     position: sticky; top: 0; align-self: flex-start; flex: 0 0 11rem; height: 100vh;
-    display: flex; flex-direction: column; gap: .2rem; padding: 2rem .6rem 1rem;
+    display: flex; flex-direction: column; gap: .2rem; padding: 2rem .6rem 1rem; overflow-y: auto;
     background: var(--panel); border-right: 1px solid var(--line);
   }
   nav.side a {
@@ -89,15 +89,26 @@
   nav.side a:hover { color: var(--fg); background: var(--bg); }
   nav.side a.active { color: var(--accent); background: var(--bg); box-shadow: inset 3px 0 var(--accent); }
   .layout > main { flex: 1; min-width: 0; padding: 0 1rem 2rem; }
-  /* Help: top right of every page, above the sticky title bar. */
-  a.help-link {
-    position: fixed; top: .45rem; right: 1rem; z-index: 30; display: inline-flex; align-items: center; gap: .35rem;
-    padding: .25rem .7rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
-    color: var(--muted); font-size: .85rem; font-weight: 600; text-decoration: none;
+  /* User Guide (above Upload) and Contact (after View): single items that look like the group headings. */
+  nav.side .item {
+    display: flex; align-items: center; justify-content: space-between; width: 100%;
+    padding: .5rem .8rem; border-radius: 6px; background: none; color: var(--fg);
+    font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer;
   }
-  a.help-link:hover, a.help-link[aria-current] { color: var(--accent); border-color: var(--accent); }
-  a.help-link .q { display: inline-grid; place-items: center; width: 1.1rem; height: 1.1rem; border-radius: 50%;
-    background: var(--accent); color: #fff; font-size: .75rem; }
+  nav.side .item:hover { background: var(--bg); }
+  nav.side a.item.active { color: var(--accent); background: var(--bg); }
+  nav.side .item + .group, nav.side .group-items + .item { margin-top: .8rem; }
+  button.contact-link .badge { min-width: 1.1rem; height: 1.1rem; padding: 0 .3rem; border-radius: 999px; background: var(--bad);
+    color: #fff; font-size: .72rem; display: inline-grid; place-items: center; }
+  button.contact-link .badge[hidden] { display: none; }
+  .contact-msg { border: 1px solid var(--line); border-radius: 8px; padding: .55rem .75rem; margin: .5rem 0; }
+  .contact-msg.unread { border-left: 3px solid var(--accent); }
+  .contact-msg .meta { font-size: .8rem; color: var(--muted); display: flex; gap: .6rem; align-items: baseline; }
+  .contact-msg .meta button { margin-left: auto; font-size: .78rem; padding: .1rem .55rem; }
+  .contact-msg .text { white-space: pre-wrap; overflow-wrap: anywhere; margin: .25rem 0 0; }
+  #contact-dialog textarea { width: 100%; min-height: 8rem; resize: vertical; font: inherit; }
+  #contact-dialog .dialog-tabs { padding: 0 1.2rem; }
+  #contact-inbox { padding: .4rem 1.2rem 1.2rem; max-height: 60vh; overflow: auto; }
   /* The side bar's cloud account: who this computer is signed in as, or Sign in. */
   nav.side .cloud { margin-top: auto; padding: .7rem .8rem 0; border-top: 1px solid var(--line); font-size: .8rem; color: var(--muted); }
   nav.side .cloud .who { display: block; color: var(--fg); overflow-wrap: anywhere; }
@@ -314,9 +325,9 @@
     nav.side a.sub, nav.side a.sub.deep, nav.side .subgroup { margin-left: 0; }
     nav.side .subgroup { padding-bottom: .35rem; }
     nav.side .group { width: auto; gap: .4rem; }
-    a.help-link { position: absolute; }
+    nav.side .item { width: auto; gap: .4rem; }
     nav.side .group-items { flex-direction: row; flex-wrap: wrap; align-items: center; }
-    nav.side .group-items + .group { margin-top: 0; margin-left: .6rem; }
+    nav.side .group-items + .group, nav.side .item + .group, nav.side .group-items + .item { margin-top: 0; margin-left: .6rem; }
   }
 </style>
 <div class="layout">
@@ -328,23 +339,28 @@
     {% macro group(key, label) -%}
     <button type="button" class="group" aria-expanded="true" aria-controls="nav-{{ key }}" data-group="{{ key }}" title="Show less">{{ label }}<span class="caret" aria-hidden="true">▾</span></button>
     {%- endmacro %}
+    <a href="/help" class="item help-link{% if tab == "help" %} active{% endif %}" title="How to input transcripts, build a category and view GPAs"
+       {%- if tab == "help" %} aria-current="page"{% endif %}>User Guide</a>
     {{ group("upload", "Upload") }}
     <div class="group-items" id="nav-upload">
     {{ navlink("/summary", "summary", "Summary") }}
     <span class="subgroup">Transcripts</span>
     {{ navlink("/transcripts/ftp-upload", "ftp-upload", "PDF input", "sub deep") }}
     {{ navlink("/transcripts/category-build", "category-build", "Category build", "sub deep") }}
-    {{ navlink("/letters/ftp-upload", "letters-upload", "Recommendations") }}
-    {{ navlink("/profiles/upload", "profiles-upload", "Profiles") }}
+    {# enabled: every component in dev run_mode; in prod transcripts only (app._load_config) #}
+    {% if "letters" in enabled %}{{ navlink("/letters/ftp-upload", "letters-upload", "Recommendations") }}{% endif %}
+    {% if "personal" in enabled %}{{ navlink("/profiles/upload", "profiles-upload", "Profiles") }}{% endif %}
     </div>
     {{ group("view", "View") }}
     <div class="group-items" id="nav-view">
     {{ navlink("/view/rank", "view-summary", "Rank") }}
-    {# shown: every component in dev run_mode; in prod only those with data (app._shown_components) #}
+    {# shown: every component in dev run_mode; in prod transcripts only, once there is one (app._shown_components) #}
     {% if "transcripts" in shown or tab == "view" %}{{ navlink("/transcripts/view", "view", "Transcripts") }}{% endif %}
-    {% if "letters" in shown or tab == "letters-view" %}{{ navlink("/letters/view", "letters-view", "Recommendations") }}{% endif %}
-    {% if "personal" in shown or tab == "profiles-view" %}{{ navlink("/profiles/view", "profiles-view", "Profiles") }}{% endif %}
+    {% if "letters" in shown %}{{ navlink("/letters/view", "letters-view", "Recommendations") }}{% endif %}
+    {% if "personal" in shown %}{{ navlink("/profiles/view", "profiles-view", "Profiles") }}{% endif %}
     </div>
+    {% if cloud %}<button type="button" class="item contact-link" id="contact-open"
+      title="Tell us what is missing, what does not work or what you want next; read our messages">Contact<span class="badge" id="contact-badge" hidden></span></button>{% endif %}
     <script>
     // Upload / View fold: remembered in this browser (nav-folded), never folding
     // the group that holds the current page. Runs before paint, so no flicker.
@@ -383,8 +399,6 @@
       {% else %}Not signed in to the cloud<br><button type="button" id="cloud-sign-in">Sign in</button>{% endif %}
     </div>{% endif %}
   </nav>
-  <a href="/help" class="help-link" title="User Guide: how to input transcripts, build a category and view GPAs"
-     {%- if tab == "help" %} aria-current="page"{% endif %}><span class="q" aria-hidden="true">?</span>Help</a>
   <main class="{% block main_class %}{% endblock %}">
     {% if false %}{% block heading %}{% endblock %}{% endif %}
     {# A page sets a heading (Upload Summary, Student Rank) to get a title bar. #}
@@ -454,6 +468,156 @@
     await fetch("/account/sign-out", { method: "POST" });
     location.reload();
   });
+})();
+</script>
+{% endif %}
+{% if cloud %}
+{# Contact: feedback to the owner (POST /contact) and the owner's messages (/contact/status). #}
+<dialog id="contact-dialog" class="medium" aria-labelledby="contact-title">
+  <div class="dialog-head">
+    <div>
+      <h2 id="contact-title">Contact</h2>
+      <p class="hint">Tell us what is missing, what does not work, or what you want in a future release.
+        Our answers and news show under Messages.</p>
+    </div>
+    <button type="button" class="close" aria-label="Close">×</button>
+  </div>
+  <div class="dialog-tabs" role="tablist">
+    <button type="button" role="tab" id="contact-tab-send" aria-selected="true" aria-controls="contact-form">Send a message</button>
+    <button type="button" role="tab" id="contact-tab-inbox" aria-selected="false" aria-controls="contact-inbox">Messages<span id="contact-tab-count"></span></button>
+  </div>
+  <form id="contact-form" class="dialog-form" role="tabpanel">
+    <label for="contact-kind">About</label>
+    <select id="contact-kind" name="kind">
+      <option value="missing">Something is missing</option>
+      <option value="problem">Something does not work</option>
+      <option value="idea">An idea for a future release</option>
+      <option value="other" selected>Other</option>
+    </select>
+    <label for="contact-text">Message</label>
+    <textarea id="contact-text" name="text" maxlength="4000" required
+              placeholder="Please don't include students' personal data."></textarea>
+    {% if cloud.signed_in %}<p class="hint">Sent as {{ cloud.email or "this computer's account" }}, with the app's version and this page's address.</p>
+    {% else %}<label for="contact-email">Your email (not signed in: so our reply can reach you)</label>
+    <input type="email" id="contact-email" name="email" autocomplete="email" required>{% endif %}
+    <p class="error" id="contact-error" role="alert" hidden style="margin:.8rem 0 0"></p>
+    <p class="hint" id="contact-sent" role="status" hidden style="margin:.8rem 0 0">Thank you: your message was sent.</p>
+    <div class="dialog-actions">
+      <button type="button" class="secondary" id="contact-cancel">Close</button>
+      <button type="submit" id="contact-go">Send</button>
+    </div>
+  </form>
+  <div id="contact-inbox" role="tabpanel" hidden>
+    <p class="hint" id="contact-empty">No messages.</p>
+    <div id="contact-list"></div>
+  </div>
+</dialog>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const dialog = $("contact-dialog"), form = $("contact-form"), inbox = $("contact-inbox");
+  const tabs = { send: [$("contact-tab-send"), form], inbox: [$("contact-tab-inbox"), inbox] };
+  let state = { messages: [], unread: 0 };
+
+  function show(which) {
+    for (const [name, [tab, panel]] of Object.entries(tabs)) {
+      tab.setAttribute("aria-selected", String(name === which));
+      panel.hidden = name !== which;
+    }
+  }
+
+  function render() {
+    const badge = $("contact-badge");
+    badge.textContent = state.unread || "";
+    badge.hidden = !state.unread;
+    $("contact-open").title = state.unread ? `${state.unread} new message(s) from gpa-tools` : $("contact-open").title;
+    $("contact-tab-count").textContent = state.unread ? ` (${state.unread} new)` : "";
+    $("contact-empty").textContent = state.error ? `Messages cannot be shown now: ${state.error}`
+      : state.off === "signed-out" ? "Sign in (the side bar) to see messages to your account." : "No messages.";
+    $("contact-empty").hidden = state.messages.length > 0;
+    const list = $("contact-list");
+    list.replaceChildren();
+    for (const m of state.messages) {  // textContent only: the server's words, never HTML
+      const box = document.createElement("div");
+      box.className = `contact-msg${m.read ? "" : " unread"}`;
+      const meta = document.createElement("div");
+      meta.className = "meta";
+      const title = document.createElement("strong");
+      title.textContent = m.title || (m.reply ? "Reply to your message" : "Message");
+      const when = document.createElement("span");
+      when.textContent = new Date(m.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+      meta.append(title, when);
+      if (!m.read) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "secondary"; b.textContent = "Mark read";
+        b.addEventListener("click", () => markRead(m.id, b));
+        meta.append(b);
+      }
+      const text = document.createElement("div");
+      text.className = "text";
+      text.textContent = m.text;
+      box.append(meta, text);
+      list.append(box);
+    }
+  }
+
+  async function refresh() {
+    try {
+      const response = await fetch("/contact/status");
+      state = await response.json();
+    } catch (err) {
+      state = { messages: [], unread: 0, error: err.message };
+    }
+    render();
+  }
+
+  async function markRead(id, button) {
+    button.disabled = true;
+    try {
+      const response = await fetch(`/contact/read/${encodeURIComponent(id)}`, { method: "POST" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      state = data;
+      render();
+    } catch (err) {
+      button.disabled = false;
+      button.title = err.message;
+    }
+  }
+
+  $("contact-open").addEventListener("click", () => {
+    $("contact-error").hidden = true;
+    $("contact-sent").hidden = true;
+    show(state.unread ? "inbox" : "send");
+    dialog.showModal();
+    refresh();
+  });
+  tabs.send[0].addEventListener("click", () => show("send"));
+  tabs.inbox[0].addEventListener("click", () => { show("inbox"); refresh(); });
+  for (const b of [dialog.querySelector(".close"), $("contact-cancel")]) b.addEventListener("click", () => dialog.close());
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const go = $("contact-go"), error = $("contact-error");
+    go.disabled = true;
+    error.hidden = true;
+    $("contact-sent").hidden = true;
+    try {
+      const response = await fetch("/contact", { method: "POST", body: new FormData(form) });
+      const data = await response.json().catch(() => ({ error: `HTTP ${response.status}` }));
+      if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
+      $("contact-text").value = "";
+      $("contact-sent").hidden = false;
+    } catch (err) {
+      error.textContent = err.message;  // the text stays in the box: nothing is lost
+      error.hidden = false;
+    } finally {
+      go.disabled = false;
+    }
+  });
+
+  refresh();
+  setInterval(refresh, 5 * 60 * 1000);  // new messages, no hurry: every 5 minutes
 })();
 </script>
 {% endif %}

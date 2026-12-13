@@ -25,7 +25,7 @@ def cfg(tmp_path):
     (personal / "ann_lee.json").write_text(json.dumps({"name": "Ann M. Lee"}))
     (personal / "eve.json").write_text(json.dumps({"age": 20}))
     config = tmp_path / "config.yaml"
-    config.write_text(f"input-folder: {tmp_path / 'in'}\nwork-folder: {tmp_path / 'work'}\n")
+    config.write_text(f"input-folder: {tmp_path / 'in'}\nwork-folder: {tmp_path / 'work'}\nrun_mode: dev\n")
     return {"input-folder": str(tmp_path / "in"), "work-folder": str(tmp_path / "work"),
             "config": config}
 
@@ -71,6 +71,6 @@ def test_summary_page_is_under_upload(cfg):
 
 def test_summary_page_with_nothing_says_so(tmp_path):
     config = tmp_path / "config.yaml"
-    config.write_text(f"input-folder: {tmp_path / 'in'}\nwork-folder: {tmp_path / 'w'}\n")
+    config.write_text(f"input-folder: {tmp_path / 'in'}\nwork-folder: {tmp_path / 'w'}\nrun_mode: dev\n")
     body = create_app(config).test_client().get("/summary").get_data(as_text=True)
     assert "no transcripts, letters or profiles yet" in body

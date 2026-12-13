@@ -67,12 +67,21 @@ MAX_UPLOAD_BYTES = 64 * 1024 * 1024  # a transcript is well under 1 MB
 log = logging.getLogger("browser_view")
 
 
+PROD_COMPONENTS = ("transcripts",)  # what the UI works with in prod run_mode; dev: all of them
+
+
 def _load_config(config_path: Path) -> dict:
+    """config.yaml, with its ``components`` cut to PROD_COMPONENTS unless run_mode is
+    dev: every page then sees letters and profiles as turned off (folders.py), whatever
+    data this computer has."""
     try:
-        return yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+        cfg = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         # No usable config just means empty defaults; the folder box still works.
-        return {}
+        cfg = {}
+    if not _dev_mode(cfg):
+        cfg["components"] = [c for c in folders.components(cfg) if c in PROD_COMPONENTS]
+    return cfg
 
 
 def _built_categories(folder: Path) -> dict[str, Path]:
@@ -368,6 +377,25 @@ def _cloud(cfg: dict, session=None) -> dict | None:
             "conn": session.snapshot() if session else None}
 
 
+def _app_version() -> str:
+    """This checkout's commit (short), or "" when git cannot tell."""
+    import subprocess
+    try:
+        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=Path(__file__).resolve().parent,
+                             capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout.strip() if out.returncode == 0 else ""
+
+
+def _contact_context(cfg: dict, page: str) -> dict:
+    """What a feedback says about the app that sent it (never a student's data)."""
+    import platform
+    import sys
+    return {"version": _app_version(), "run_mode": category_builder.run_mode(cfg), "page": page[:200],
+            "os": f"{platform.system()} {platform.release()}"[:200], "python": sys.version.split()[0]}
+
+
 def _local_host(host: str) -> bool:
     """A Host header this app answers: an IP address or localhost, never a name.  A page on
     another site whose name was pointed at 127.0.0.1 (DNS rebinding) carries its own name."""
@@ -392,9 +420,15 @@ def _same_origin_request() -> bool:
         return urlsplit(origin).netloc == request.host
     return origin != "null"
 
+def _nothing_yet(cfg: dict) -> str:
+    """Summary's and Rank's message when there is no student at all."""
+    return "no transcripts, letters or profiles yet" if _dev_mode(cfg) else "no transcripts yet"
+
+
 def _shown_components(cfg: dict) -> set[str]:
     """The components whose View page, Rank column and Config row are shown: all of
-    them in dev run_mode; in prod only those with data (summary.names.components_with_data)."""
+    them in dev run_mode; in prod only transcripts (_load_config), once there is one
+    (summary.names.components_with_data)."""
     if _dev_mode(cfg):
         return set(VIEW_COMPONENTS)
     try:
@@ -407,12 +441,11 @@ def _shown_components(cfg: dict) -> set[str]:
 
 def _student_letters(transcript: str, cfg: dict) -> dict:
     """{"letters": [{file, rank, pdf_url}], "letter_rank": group rank} for one
-    student.  In dev run_mode each letter also has Jev's own rank (``jev_rank``)
-    and its ``confidence``."""
+    student, each letter also with Jev's own rank (``jev_rank``) and its
+    ``confidence`` (letters are on in dev run_mode only)."""
     records, _ = _letter_records(cfg, [transcript])
     record = next(r for r in records if r["transcript"] == transcript)
-    hidden = () if _dev_mode(cfg) else ("jev_rank", "confidence")
-    letters = [{**{k: v for k, v in letter.items() if k not in hidden},
+    letters = [{**letter,
                 "pdf_url": f"/letters/pdf?{urlencode({'file': letter['file']})}"}
                for letter in record["letters"]]
     return {"letter_rank": record["group_rank"], "letters": letters}
@@ -493,10 +526,11 @@ def create_app(config_path: Path | None = None) -> Flask:
 
     @app.context_processor
     def _view_nav():
-        """shown: the components whose View pages the side bar lists (_shown_components);
+        """enabled: the components this run_mode works with (prod: transcripts only);
+        shown: those whose View pages the side bar lists (_shown_components);
         cloud: this computer's sign-in and connection state for the side bar (_cloud)."""
         cfg = _load_config(config_path)
-        return {"shown": _shown_components(cfg), "cloud": _cloud(cfg, session)}
+        return {"enabled": folders.components(cfg), "shown": _shown_components(cfg), "cloud": _cloud(cfg, session)}
 
     @app.before_request
     def _guard():
@@ -507,6 +541,13 @@ def create_app(config_path: Path | None = None) -> Flask:
             abort(403, "this app answers only on 127.0.0.1 / localhost")
         if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin_request():
             abort(403, "a request from another site")
+
+    @app.before_request
+    def _component_off():
+        """The letters and profiles pages do not exist while their component is off (prod)."""
+        component = {"letters": "letters", "profiles": "personal"}.get(request.path.split("/")[1])
+        if component and component not in folders.components(_load_config(config_path)):
+            abort(404)
 
     @app.before_request
     def _activity():
@@ -555,7 +596,72 @@ def create_app(config_path: Path | None = None) -> Flask:
         session.connect()  # -> signed-out
         return jsonify(signed_out=True)
 
-    # The User Guide is the home page; Help (top right of every page) opens it too.
+    # Contact (left bar, after View): feedback to the owner, and the owner's messages.
+    inbox_cache: dict = {}  # {at, data}: the last /v1/messages answer, so page loads don't each ask
+
+    def contact_client():
+        """(cloud side-bar state, CloudClient or None when not signed in); (None, None) off cloud mode."""
+        from category_builder.definitions import cloud_for
+        cfg = _load_config(config_path)
+        cloud = _cloud(cfg)
+        return (cloud, cloud_for(cfg) if cloud and cloud["signed_in"] else None) if cloud else (None, None)
+
+    @app.post("/contact")
+    def contact_send():
+        """Send feedback: {kind, text} (form or JSON), plus `email` when not signed in.  The
+        app adds what it knows about itself (version, run mode, page, system) as context."""
+        from jev_category.client import send_feedback
+        cloud, client = contact_client()
+        if cloud is None:
+            return jsonify(error="Contact needs the cloud server: the jev builder is not in cloud mode"), 400
+        data = request.get_json(silent=True) or request.form
+        text = (data.get("text") or "").strip()
+        if not text:
+            return jsonify(error="write a message first"), 400
+        email = (data.get("email") or "").strip()
+        if client is None and not email:
+            return jsonify(error="enter your email, so the reply can reach you"), 400
+        body = {"kind": data.get("kind") or "other", "text": text, "context": _contact_context(
+            _load_config(config_path), urlsplit(request.referrer or "").path)}
+        try:
+            reply = client.feedback(body["kind"], text, body["context"]) if client \
+                else send_feedback(cloud["url"], {**body, "email": email})
+        except (JevError, OSError) as exc:
+            return cloud_reply(exc)
+        log.info("feedback %s sent (%s, %d chars)", reply.get("id"), body["kind"], len(text))
+        return jsonify(sent=True, **reply)
+
+    @app.get("/contact/status")
+    def contact_status():
+        """The owner's messages to this account: {messages, unread}; {messages: [], off} when
+        it has none to ask for.  A page's own poll: not an action (_activity), cached a minute."""
+        cloud, client = contact_client()
+        if client is None:
+            return jsonify(messages=[], unread=0, off="off" if cloud is None else "signed-out")
+        cached = inbox_cache.get(cloud["url"])
+        if cached and time.time() - cached["at"] < 60:
+            return jsonify(cached["data"])
+        try:
+            data = client.messages()
+        except (JevError, OSError) as exc:
+            body, status = cloud_reply(exc)
+            return jsonify(messages=[], unread=0, error=body.get_json()["error"]), status
+        inbox_cache[cloud["url"]] = {"at": time.time(), "data": data}
+        return jsonify(data)
+
+    @app.post("/contact/read/<message_id>")
+    def contact_read(message_id):
+        cloud, client = contact_client()
+        if client is None:
+            return jsonify(error="not signed in to the cloud"), 400
+        try:
+            data = client.read_message(message_id)
+        except (JevError, OSError) as exc:
+            return cloud_reply(exc)
+        inbox_cache[cloud["url"]] = {"at": time.time(), "data": data}
+        return jsonify(data)
+
+    # The User Guide is the home page; User Guide (left bar, above Upload) opens it too.
     @app.get("/")
     @app.get("/help")
     def help_page():
@@ -898,7 +1004,8 @@ def create_app(config_path: Path | None = None) -> Flask:
     def student_detail():
         """One student's details for the student dialog: the transcript's PDF, its
         courses when a category is given, and the recommendation letters with
-        their post_rank ranks, and the student's profile."""
+        their post_rank ranks, and the student's profile (each only when its
+        component is on: not in prod)."""
         cfg = _load_config(config_path)
         name = _bare_pdf_name(request.args.get("file"))
         if not name:
@@ -929,8 +1036,12 @@ def create_app(config_path: Path | None = None) -> Flask:
 
         pdf = _find_pdf(name, cfg)
         detail["pdf_url"] = f"/transcripts/view/pdf?{urlencode({'file': name})}" if pdf else None
-        return jsonify({**detail, **_student_letters(name, cfg),
-                        "profile": _student_profile(name, cfg)})
+        enabled = folders.components(cfg)
+        if "letters" in enabled:
+            detail.update(_student_letters(name, cfg))
+        if "personal" in enabled:
+            detail["profile"] = _student_profile(name, cfg)
+        return jsonify(detail)
 
     @app.get("/transcripts/view/pdf")
     def view_pdf():
@@ -1120,14 +1231,16 @@ def create_app(config_path: Path | None = None) -> Flask:
 
     @app.get("/summary")
     def summary():
-        rows = _summary_rows(_load_config(config_path))
+        cfg = _load_config(config_path)
+        rows, enabled = _summary_rows(cfg), folders.components(cfg)
         # (label, available, missing); a student has recommendations with one letter or more.
-        counts = [(label, n, len(rows) - n) for label, n in (
-            ("Profiles", sum(r["profile"] for r in rows)),
-            ("Transcripts", sum(r["transcript"] for r in rows)),
-            ("Recommendations", sum(r["recommendations"] > 0 for r in rows)))]
+        counts = [(label, n, len(rows) - n) for component, label, n in (
+            ("personal", "Profiles", sum(r["profile"] for r in rows)),
+            ("transcripts", "Transcripts", sum(r["transcript"] for r in rows)),
+            ("letters", "Recommendations", sum(r["recommendations"] > 0 for r in rows)))
+            if component in enabled]
         return render_template("summary.html", tab="summary", rows=rows, counts=counts,
-                               error=None if rows else "no transcripts, letters or profiles yet")
+                               error=None if rows else _nothing_yet(cfg))
 
     def _ranges(filters: dict) -> dict[str, tuple[float | None, float | None]]:
         """{source: (low, high)} from ?<prefix>_min=&<prefix>_max= per source of
@@ -1225,7 +1338,7 @@ def create_app(config_path: Path | None = None) -> Flask:
                    builder=category_builder.active(cfg), categories=[], selected="",
                    transcript=None, error=None, shown=shown)
         out["recommendation"] = Recommendation(cfg, rec_ranges)
-        # the columns: only the shown components' (prod hides one without data)
+        # the columns: only the shown components' (prod: transcripts only)
         columns = lambda: [o for o, c in ((out["transcript"], "transcripts"), (out["recommendation"], "letters"),
                                           (out["profile"], "personal")) if o and c in shown]
         if "transcripts" not in shown:  # prod, no transcripts: no Transcript column, no message
@@ -1298,7 +1411,7 @@ def create_app(config_path: Path | None = None) -> Flask:
             page.update(names=names, keys=keys, columns=columns, groups=header,
                         sort_col=sort_col, valid=valid)
             if not names:
-                page["error"] = page["error"] or "no transcripts, letters or profiles yet"
+                page["error"] = page["error"] or _nothing_yet(cfg)
         return render_template("view_summary.html", **page)
 
     ask_lock = threading.Lock()  # one AI request at a time: one local model, one browser profile

@@ -59,7 +59,7 @@ def test_root_is_the_user_guide(client):
     assert body == client.get("/help").get_data(as_text=True)
     assert ">User Guide</a></h1>" in body and 'id="upload-form"' not in body
     nav = body[body.index('<nav class="side"'):body.index("</nav>")]
-    assert 'aria-current="page"' not in nav  # no side bar item is the guide
+    assert nav.count('aria-current="page"') == 1 and 'aria-current="page">User Guide</a>' in nav
 
 
 def test_left_bar_groups_pages_by_action(client):
@@ -142,12 +142,13 @@ def test_transcripts_leads_to_the_pdf_input_page(client):
     assert client.get("/transcripts/other").status_code == 404
 
 
-def test_every_page_links_the_user_guide_at_the_top_right(client):
+def test_every_page_links_the_user_guide_above_upload_in_the_left_bar(client):
     for page in ("/", "/transcripts/ftp-upload", "/transcripts/view", "/view/rank", "/summary"):
         body = client.get(page).get_data(as_text=True)
-        assert '<a href="/help" class="help-link"' in body
+        nav = body[body.index('<nav class="side"'):body.index("</nav>")]
+        assert nav.index('href="/help"') < nav.index('data-group="upload"')
     guide = client.get("/help").get_data(as_text=True)
-    assert '<a href="/help" class="help-link" title="User Guide' in guide and 'aria-current="page"><span class="q"' in guide
+    assert '<a href="/help" class="item help-link active"' in guide
     assert "<h1>" in guide and ">User Guide</a></h1>" in guide
     for section in ('id="purpose"', 'id="input"', 'id="category"', 'id="classify"', 'id="view"'):
         assert section in guide
@@ -247,9 +248,6 @@ def test_courses_come_from_the_courses_csv(client, folders):
 def test_student_detail_lists_the_students_letters_with_post_ranks(client, tmp_path, folders):
     from letter_builder import rank_letters
 
-    config = folders[1]  # prod: Jev's own rank and confidence stay hidden
-    config.write_text(config.read_text().replace("run_mode: dev", "run_mode: prod"))
-
     letters, ranked = tmp_path / "in" / "letters", tmp_path / "work" / "letters"
     letters.mkdir(parents=True)
     ranked.mkdir(parents=True)
@@ -259,12 +257,12 @@ def test_student_detail_lists_the_students_letters_with_post_ranks(client, tmp_p
                                                             ("ann_letter2.txt", "good", 0.9)])
     data = courses_for(client, "ann.pdf").get_json()
     assert data["letter_rank"] == 80  # excellent at 0.5 is post-ranked good: all good
-    assert data["letters"] == [
+    assert [{k: l[k] for k in ("file", "rank", "pdf_url")} for l in data["letters"]] == [
         {"file": "ann_letter1.pdf", "rank": "good", "pdf_url": "/letters/pdf?file=ann_letter1.pdf"},
         {"file": "ann_letter2.pdf", "rank": "good", "pdf_url": "/letters/pdf?file=ann_letter2.pdf"}]
     assert client.get(data["letters"][0]["pdf_url"]).status_code == 200
     bob = courses_for(client, "bob.pdf").get_json()
-    assert bob["letters"] == [{"file": "bob_letter1.pdf", "rank": None,
+    assert [{k: l[k] for k in ("file", "rank", "pdf_url")} for l in bob["letters"]] == [{"file": "bob_letter1.pdf", "rank": None,
                                "pdf_url": "/letters/pdf?file=bob_letter1.pdf"}]
     assert bob["letter_rank"] is None
 
@@ -677,40 +675,75 @@ def test_only_one_run_at_a_time(client, monkeypatch, folders, jev_builder):
     assert wait_for_job(client)["status"] == "done"
 
 
-# --- prod hides the components without data ------------------------------------
+# --- prod works with transcripts only -------------------------------------------
 
 def _nav(body):
     return body[body.index('<nav class="side"'):body.index("</nav>")]
 
 
-def test_prod_hides_the_view_pages_rank_columns_and_config_rows_of_empty_components(client, prod, folders):
-    """Only transcripts have data (built STEM results): no letters, no profiles."""
-    common_json(folders[1].parent / "work" / "transcripts", "ann", [("PHYS 101", "Mechanics", "A", 4, 4.0)])
+@pytest.fixture
+def all_data(folders):
+    """Transcripts, letters and profiles for Ann, and a letter and a profile of others."""
+    tmp = folders[1].parent
+    common_json(tmp / "work" / "transcripts", "ann", [("PHYS 101", "Mechanics", "A", 4, 4.0)])
+    (tmp / "in" / "letters").mkdir(parents=True)
+    (tmp / "work" / "personal").mkdir(parents=True)
+    for key in ("ann", "lettered_only"):
+        (tmp / "in" / "letters" / f"{key}_letter1.pdf").write_bytes(b"%PDF-1.4")
+    for key, name in (("ann", "Ann Lee"), ("pat", "Profiled Only")):
+        (tmp / "work" / "personal" / f"{key}.json").write_text(json.dumps({"name": name}))
+    return tmp
+
+
+OTHER_PAGES = ("/letters/ftp-upload", "/letters/view", "/profiles/upload", "/profiles/view")
+
+
+def test_prod_shows_only_transcripts_whatever_data_there_is(client, prod, all_data):
     body = client.get("/view/rank").get_data(as_text=True)
     nav = _nav(body)
-    assert 'href="/transcripts/view"' in nav
-    assert 'href="/letters/view"' not in nav and 'href="/profiles/view"' not in nav
-    assert 'href="/letters/ftp-upload"' in nav and 'href="/profiles/upload"' in nav  # uploads stay
+    assert 'href="/transcripts/view"' in nav and 'href="/transcripts/ftp-upload"' in nav
+    assert "Recommendations" not in nav and "Profiles" not in nav
     config = body[body.index('class="rank-config"'):body.index("</table>", body.index('class="rank-config"'))]
     rows = config.split("<tr")[2:]  # after the header row
     assert [("hidden" in r.split(">")[0]) for r in rows] == [False, True, True]
     head = body[body.index("<thead"):body.index("</thead>")]
     assert "Transcript" in head and "Recommend Letter" not in head and "Profile" not in head
     assert 'id="recommendation-dialog"' in body and 'id="profile-dialog"' in body  # the script finds them
+    # a student known only from a letter or a profile is no row
+    assert "Lettered Only" not in body and "Profiled Only" not in body
 
 
-def test_prod_shows_a_component_once_it_has_data(client, prod, folders):
-    tmp = folders[1].parent
-    (tmp / "in" / "letters").mkdir(parents=True)
-    (tmp / "in" / "letters" / "ann_letter1.pdf").write_bytes(b"%PDF-1.4")
-    (tmp / "work" / "personal").mkdir(parents=True)
-    (tmp / "work" / "personal" / "ann.json").write_text('{"name": "Ann Lee"}')
-    common_json(tmp / "work" / "transcripts", "ann", [("PHYS 101", "Mechanics", "A", 4, 4.0)])
-    body = client.get("/view/rank").get_data(as_text=True)
-    nav = _nav(body)
-    assert all(h in nav for h in ('href="/transcripts/view"', 'href="/letters/view"', 'href="/profiles/view"'))
-    head = body[body.index("<thead"):body.index("</thead>")]
-    assert "Recommend Letter" in head and "Profile" in head
+def test_prod_has_no_letters_or_profiles_routes(client, prod, all_data):
+    for url in (*OTHER_PAGES, "/letters/status", "/letters/pdf?file=ann_letter1.pdf"):
+        assert client.get(url).status_code == 404, url
+    for url in ("/letters/upload", "/profiles/upload"):
+        assert client.post(url).status_code == 404, url
+
+
+def test_prod_summary_and_student_dialog_have_transcripts_only(client, prod, all_data):
+    body = client.get("/summary").get_data(as_text=True)
+    table = body[body.index('<table class="summary-counts"'):body.rindex("</table>")]
+    assert "Transcript" in table and 'title="ann"' in table
+    assert not any(w in table for w in ("<th scope=\"row\">Profiles", ">Profile</button>", "Recommendations",
+                                        'title="pat"', 'title="lettered_only"'))
+    data = courses_for(client, "ann.pdf").get_json()
+    assert data["courses"] and not {"letters", "letter_rank", "profile"} & set(data)
+    page = client.get("/transcripts/view").get_data(as_text=True)
+    assert 'role="tablist" style="display: none"' in page
+
+
+def test_a_config_without_run_mode_is_transcripts_only_too(client, folders, all_data):
+    folders[1].write_text(folders[1].read_text().replace("run_mode: dev\n", ""))
+    assert client.get("/letters/view").status_code == 404
+
+
+def test_dev_has_every_component(client, folders, all_data):
+    nav = _nav(client.get("/view/rank").get_data(as_text=True))
+    for url in OTHER_PAGES:
+        assert f'href="{url}"' in nav and client.get(url).status_code == 200, url
+    data = courses_for(client, "ann.pdf").get_json()
+    assert data["letters"] and data["profile"]
+    assert 'role="tablist">' in client.get("/transcripts/view").get_data(as_text=True)
 
 
 def test_prod_without_any_data_has_no_rank_columns_and_no_builder_message(client, prod, folders):
@@ -728,6 +761,62 @@ def test_dev_shows_every_component_even_without_data(client, folders):
     assert all(h in nav for h in ('href="/transcripts/view"', 'href="/letters/view"', 'href="/profiles/view"'))
 
 
-def test_an_empty_components_page_keeps_its_own_link_when_opened(client, prod):
-    nav = _nav(client.get("/letters/view").get_data(as_text=True))
-    assert 'href="/letters/view" class="sub active"' in nav
+# ---- Contact: feedback to the owner, the owner's messages ----------------------------------
+
+def test_contact_sends_feedback_as_the_account_with_the_app_s_context(client, prod):
+    page = client.get("/help").get_data(as_text=True)
+    assert 'id="contact-open"' in page and 'id="contact-email"' not in page  # signed in: no email box
+    nav = page[page.index('<nav class="side"'):page.index("</nav>")]
+    assert nav.index('href="/view/rank"') < nav.index('id="contact-open"') < nav.index('class="cloud"')
+    r = client.post("/contact", data={"kind": "idea", "text": "  Export to Excel.  "},
+                    headers={"Referer": "http://127.0.0.1:5001/view/rank?x=1"})
+    assert r.status_code == 200 and r.get_json()["sent"] is True
+    sent = prod.feedbacks[-1]
+    assert (sent["kind"], sent["text"]) == ("idea", "Export to Excel.")
+    assert sent["context"]["page"] == "/view/rank" and sent["context"]["run_mode"] == "prod"
+    assert set(sent["context"]) == {"version", "run_mode", "page", "os", "python"}
+    assert client.post("/contact", data={"text": " "}).status_code == 400
+
+
+def test_contact_works_while_another_computer_has_the_account(client, prod):
+    prod.in_use = True
+    assert client.post("/contact", data={"text": "Hello"}).status_code == 200
+    assert client.get("/contact/status").status_code == 200
+
+
+def test_contact_without_signing_in_needs_the_sender_s_email(client, prod, monkeypatch):
+    import jev_category.client as jev_client
+
+    monkeypatch.delenv("GPA_TOOLS_CLOUD_TOKEN")
+    posted = []
+    monkeypatch.setattr(jev_client, "send_feedback", lambda url, body, token=None: posted.append((url, body)) or {"id": "x"})
+    assert 'id="contact-email"' in client.get("/help").get_data(as_text=True)
+    r = client.post("/contact", data={"text": "Cannot sign up."})
+    assert r.status_code == 400 and "email" in r.get_json()["error"]
+    assert client.post("/contact", data={"text": "Cannot sign up.", "email": "g@h.org"}).status_code == 200
+    assert posted[0][0] == "https://c.test" and posted[0][1]["email"] == "g@h.org"
+    assert client.get("/contact/status").get_json() == {"messages": [], "unread": 0, "off": "signed-out"}
+
+
+def test_contact_is_hidden_off_cloud_mode(client):
+    assert 'id="contact-open"' not in client.get("/help").get_data(as_text=True)
+    assert client.post("/contact", data={"text": "Hi"}).status_code == 400
+    assert client.get("/contact/status").get_json()["off"] == "off"
+
+
+def test_contact_messages_unread_then_read(client, prod):
+    prod.inbox = [{"id": "m1", "title": "Release 2", "text": "Out now.", "at": "2026-12-11T00:00:00Z", "reply": False, "read": False}]
+    data = client.get("/contact/status").get_json()
+    assert (data["unread"], data["messages"][0]["title"]) == (1, "Release 2")
+    assert "connect" not in prod.calls  # a page's poll is not an action: it does not take the account
+    data = client.post("/contact/read/m1").get_json()
+    assert data["unread"] == 0 and data["messages"][0]["read"] is True
+    assert client.get("/contact/status").get_json()["unread"] == 0  # the cache has the read one
+    assert client.post("/contact/read/nope").status_code == 404
+
+
+def test_contact_status_reports_an_unreachable_cloud(client, prod):
+    prod.down = True
+    r = client.get("/contact/status")
+    assert r.status_code == 502 and "cannot reach" in r.get_json()["error"]
+    assert r.get_json()["messages"] == []

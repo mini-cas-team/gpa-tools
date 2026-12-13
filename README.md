@@ -31,7 +31,7 @@ There are two branches:
 
 | | branch | for | settings |
 |---|---|---|---|
-| **Production** | `prod`: released versions only | everyone using gpa-tools | `run_mode: prod`: developer details hidden (the builder choice, the definitions folder, Jev's letter rank) |
+| **Production** | `prod`: released versions only | everyone using gpa-tools | `run_mode: prod`: transcripts only (no recommendation letters, no profiles); developer details hidden (the builder choice, the definitions folder) |
 | **Development** | `master`: the latest code | the few developers | `run_mode: dev`: everything |
 
 Production: install git and Python 3.14 or 3.12 first, then run the installer
@@ -113,7 +113,7 @@ work-folder: /home/personal/Templates/work         # made from it, <work-folder>
 out-folder: /home/personal/Templates/out           # published <cat>_gpa.csv, for other applications
 log-folder: /home/personal/Templates/log           # upload, jev_category, category_definer, rank_ai, browser_view .log
 min-category-courses: 4      # View tab: hide students with fewer category courses
-run_mode: dev                # dev: the student dialog's letters tab also shows Jev's rank and confidence
+run_mode: dev                # dev: everything; prod (the default): the web UI works with transcripts only
 
 active-category-builder: jev # the default in the Upload and View tabs and the CLI
 category-builder:            # one section per builder
@@ -344,7 +344,17 @@ letter, at most 40 characters. The AI (drafting a definition, scoring courses) r
 `--category` (and `category_definition_builder`'s name, `admin definitions --set/--delete`) takes a quoted name:
 `--category "Business Administration"`.
 
-`/` is the *User Guide*, also opened by **Help** at the top right of every page
+**Contact** (left bar, after View; jev cloud mode only) opens a dialog with two tabs.
+*Send a message* sends the owner feedback (what is missing, what does not work, an idea for a
+future release): signed in, as the computer's account; not signed in, with an email the sender
+types. The app adds its version (git commit), run_mode, the page and the system, never student
+data (`POST /contact`). *Messages* lists the owner's messages to the account (broadcasts, a
+group's, replies to its feedback) with Mark read, which counts for every computer of the account.
+The page asks for them on load and every 5 minutes (`/contact/status`, cached a minute; it is
+not an action, so it does not take the account); the button shows how many are unread. The owner
+reads feedback and writes messages on the cloud server's `/messages` page.
+
+`/` is the *User Guide*, also opened by **User Guide** at the top of the left bar, above Upload
 (`/help`, `browser_view/templates/help.html`): what the application is
 for and, step by step, how to input transcripts, create a category, classify the courses
 and view the GPAs (transcripts only). Keep it in step with those pages. Pages have no title bar, except
@@ -780,6 +790,20 @@ attempt log, reply parsing, publishing, every browser_view route, and the
 installer's config editing.
 
 ## Changes
+
+### 2026-12-12: production works with transcripts only
+- In production (`run_mode: prod`) the web UI has no recommendation letters and no profiles,
+  whatever data the computer has: no **Recommendations** or **Profiles** under Upload or View
+  (their addresses answer 404), no such columns in **Summary** and **Rank** (nor for Ask AI), no
+  such tabs in the student dialog, and only students with a transcript are listed. The files
+  themselves are not touched. This replaces "production hides what has no data" below; the
+  transcripts' own View page still waits for the first transcript.
+- Development (`run_mode: dev`) shows everything, as before.
+
+### 2026-12-11: Contact
+- **Contact** button (left bar, after View; **Help** moved there too, above Upload, as **User Guide**): feedback to the owner, from signed-in computers (as the
+  account) or not (with a typed email), and the owner's messages (to every account, a group, or a
+  reply) with an unread count. The owner's side is the cloud server's `/messages` page.
 
 ### 2026-11-22: definitions per account, one computer at a time
 - **The server holds the definitions.** Shared ones are an AI's text (Add); an account's own

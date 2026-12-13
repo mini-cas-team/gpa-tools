@@ -114,6 +114,7 @@ class FakeCloud:
         self.down, self.in_use = down, None
         self.rev = 1
         self.created, self.asked, self.calls = [], [], []
+        self.feedbacks, self.inbox = [], []  # Contact: what was sent; the owner's messages
 
     def _check(self, name):
         from jev_category.client import CloudError
@@ -217,3 +218,28 @@ class FakeCloud:
     def rank_letter(self, letter):
         self._check("rank_letter")
         return "good", 0.8
+
+    # Contact: feedback and messages need no lock (another computer may hold the account)
+    def _reach(self, name):
+        self.calls.append(name)
+        if self.down:
+            raise OSError("cloud unreachable")
+
+    def feedback(self, kind, text, context=None):
+        self._reach("feedback")
+        self.feedbacks.append({"kind": kind, "text": text, "context": context, "email": "ann@school.edu"})
+        return {"id": f"20261211000000-{len(self.feedbacks):06x}", "at": "2026-12-11T00:00:00.000Z"}
+
+    def messages(self):
+        self._reach("messages")
+        return {"messages": [dict(m) for m in self.inbox], "unread": sum(not m["read"] for m in self.inbox)}
+
+    def read_message(self, message_id):
+        from jev_category.client import CloudError
+
+        self._reach("read_message")
+        for m in self.inbox:
+            if m["id"] == message_id:
+                m["read"] = True
+                return self.messages()
+        raise CloudError("HTTP 404: no such message", 404, {"error": "no such message"})

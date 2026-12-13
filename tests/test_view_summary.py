@@ -79,7 +79,7 @@ def cfg(tmp_path):
     (personal / "eve.json").write_text(json.dumps({"name": "Eve Ng"}))
     (personal / "fay.json").write_text(json.dumps({"age": 3}))  # no name: not a row
     config = tmp_path / "config.yaml"
-    config.write_text(f"input-folder: {tmp_path / 'in'}\nwork-folder: {work}\n"
+    config.write_text(f"run_mode: dev\ninput-folder: {tmp_path / 'in'}\nwork-folder: {work}\n"
                       "active-category-builder: jev\n")
     return {"input-folder": str(tmp_path / "in"), "work-folder": str(work), "config": config,
             "letters": str(letters), "ranks": str(ranks), "personal": str(personal)}
@@ -338,11 +338,11 @@ def test_without_a_transcript_column_the_page_sorts_by_the_recommend_letter_scor
 
 def test_view_summary_without_results_says_so(tmp_path):
     config = tmp_path / "config.yaml"
-    config.write_text(f"work-folder: {tmp_path}\ninput-folder: {tmp_path / 'in'}\n")
+    config.write_text(f"run_mode: dev\nwork-folder: {tmp_path}\ninput-folder: {tmp_path / 'in'}\n")
     body = create_app(config).test_client().get("/view/rank").get_data(as_text=True)
     assert "has no results" in body
     assert '<button type="submit" disabled>Apply</button>' in body
-    config.write_text(f"input-folder: {tmp_path / 'in'}\n")  # no work-folder
+    config.write_text(f"run_mode: dev\ninput-folder: {tmp_path / 'in'}\n")  # no work-folder
     body = create_app(config).test_client().get("/view/rank").get_data(as_text=True)
     assert 'class="error"' in body
 

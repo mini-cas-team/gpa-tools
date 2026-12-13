@@ -202,11 +202,30 @@ class CloudClient:
         return self._call(f"/v1/definitions/{self._cat(category)}/private", None,
                           method="DELETE", retries=0)
 
+    def feedback(self, kind: str, text: str, context: dict | None = None) -> dict:
+        """Contact: send the owner feedback as this key's email -> {id, at}."""
+        return send_feedback(self.url, {"kind": kind, "text": text, "context": context or {}}, self.token)
+
+    def messages(self) -> dict:
+        """The owner's messages to this email: {messages: [{id, title, text, at, reply, read}], unread}."""
+        return self._call("/v1/messages", retries=0, timeout=CONNECT_TIMEOUT)
+
+    def read_message(self, message_id: str) -> dict:
+        """This email has read the message (on all its computers); the messages again."""
+        return self._call(f"/v1/messages/{urllib.parse.quote(message_id)}/read", {}, retries=0,
+                          timeout=CONNECT_TIMEOUT)
+
     def rank_letter(self, letter: str) -> tuple[str, float]:
         reply = self._call("/v1/letters/rank", {"letter": letter})
         if reply.get("choice") not in jev_core.LETTER_CHOICES:
             raise JevError(f"unexpected answer: {reply}")
         return reply["choice"], float(reply.get("confidence") or 0)
+
+
+def send_feedback(url: str, body: dict, token: str | None = None) -> dict:
+    """POST /v1/feedback: with this computer's key it is the key's email's; without one
+    ``body`` carries the sender's ``email`` (not signed in).  -> {id, at}"""
+    return _post(f"{url.rstrip('/')}/v1/feedback", body, token, CONNECT_TIMEOUT, 0)
 
 
 def _body(exc: urllib.error.HTTPError):

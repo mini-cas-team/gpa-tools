@@ -77,7 +77,7 @@
 <table class="rank-config">
   <thead><tr><th>Column</th><th>Filter</th></tr></thead>
   <tbody>
-    {# a component without data has no row in prod (shown: app._shown_components); the
+    {# in prod only Transcript has a row (shown: app._shown_components); the
        dialogs stay, hidden, so the script below finds every one #}
     <tr{% if "transcripts" not in shown %} hidden{% endif %}>
       <td><button type="button" class="link" id="transcript-action" aria-haspopup="dialog" title="{{ descriptions["Transcript"] }}">Transcript</button></td>

@@ -9,7 +9,7 @@ from browser_view.app import create_app
 from profile import enrich, profile_load
 
 
-CONFIG = "input-folder: {tmp}/in\nwork-folder: {tmp}/work\n"
+CONFIG = "input-folder: {tmp}/in\nwork-folder: {tmp}/work\nrun_mode: dev\n"  # profiles are off in prod
 
 
 @pytest.fixture
@@ -93,7 +93,7 @@ def test_view_rows_highlight_and_the_name_opens_the_student_dialog(client):
 
 def test_view_with_no_profiles_says_so(tmp_path):
     config = tmp_path / "config.yaml"
-    config.write_text(f"input-folder: {tmp_path / 'none'}\nwork-folder: {tmp_path / 'none'}\n")
+    config.write_text(f"input-folder: {tmp_path / 'none'}\nwork-folder: {tmp_path / 'none'}\nrun_mode: dev\n")
     body = create_app(config).test_client().get("/profiles/view").get_data(as_text=True)
     assert "no profiles in" in body
 

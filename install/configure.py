@@ -41,10 +41,9 @@ TEMPLATE = """\
 # Made by install/configure.py (or the gpa-tools installer); edit freely.
 # Not in git: each machine has its own (updates never touch it).
 
-# prod: a production laptop. Category definitions come only from the cloud server
-#       (no drafting, no editing) and developer details stay hidden.
-# dev:  a developer's machine: everything, including drafting new categories and
-#       Jev's own letter rank in the student dialog.
+# prod: a production laptop. The web UI works with transcripts only (no recommendation
+#       letters, no profiles) and developer details stay hidden.
+# dev:  a developer's machine: everything, including letters and profiles.
 run_mode: prod
 
 # --- folders ------------------------------------------------------------------
