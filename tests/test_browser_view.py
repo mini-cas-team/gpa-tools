@@ -815,6 +815,14 @@ def test_contact_messages_unread_then_read(client, prod):
     assert client.post("/contact/read/nope").status_code == 404
 
 
+def test_contact_status_fresh_skips_the_minute_cache(client, prod):
+    assert client.get("/contact/status").get_json()["unread"] == 0
+    prod.inbox = [{"id": "m2", "title": "", "text": "Thanks, done.", "at": "2026-12-22T00:00:00Z", "reply": True, "read": False}]
+    assert client.get("/contact/status").get_json()["unread"] == 0  # a page's poll: still the cached answer
+    assert client.get("/contact/status?fresh=1").get_json()["unread"] == 1  # opening Messages asks the server
+    assert client.get("/contact/status").get_json()["unread"] == 1  # and the cache has it now
+
+
 def test_contact_status_reports_an_unreachable_cloud(client, prod):
     prod.down = True
     r = client.get("/contact/status")

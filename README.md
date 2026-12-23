@@ -350,7 +350,7 @@ future release): signed in, as the computer's account; not signed in, with an em
 types. The app adds its version (git commit), run_mode, the page and the system, never student
 data (`POST /contact`). *Messages* lists the owner's messages to the account (broadcasts, a
 group's, replies to its feedback) with Mark read, which counts for every computer of the account.
-The page asks for them on load and every 5 minutes (`/contact/status`, cached a minute; it is
+The page asks for them on load and every 5 minutes (`/contact/status`, cached a minute, except when Contact or its Messages tab is opened (`?fresh=1`); it is
 not an action, so it does not take the account); the button shows how many are unread. The owner
 reads feedback and writes messages on the cloud server's `/messages` page.
 

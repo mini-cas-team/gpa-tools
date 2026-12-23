@@ -634,12 +634,13 @@ def create_app(config_path: Path | None = None) -> Flask:
     @app.get("/contact/status")
     def contact_status():
         """The owner's messages to this account: {messages, unread}; {messages: [], off} when
-        it has none to ask for.  A page's own poll: not an action (_activity), cached a minute."""
+        it has none to ask for.  A page's own poll: not an action (_activity), cached a minute;
+        `?fresh=1` (opening Contact or its Messages tab) asks the server anyway."""
         cloud, client = contact_client()
         if client is None:
             return jsonify(messages=[], unread=0, off="off" if cloud is None else "signed-out")
         cached = inbox_cache.get(cloud["url"])
-        if cached and time.time() - cached["at"] < 60:
+        if cached and not request.args.get("fresh") and time.time() - cached["at"] < 60:
             return jsonify(cached["data"])
         try:
             data = client.messages()

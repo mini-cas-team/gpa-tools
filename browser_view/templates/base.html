@@ -561,9 +561,9 @@
     }
   }
 
-  async function refresh() {
+  async function refresh(fresh) {  // fresh: the user opened Contact or Messages, so skip the app's minute cache
     try {
-      const response = await fetch("/contact/status");
+      const response = await fetch(fresh ? "/contact/status?fresh=1" : "/contact/status");
       state = await response.json();
     } catch (err) {
       state = { messages: [], unread: 0, error: err.message };
@@ -590,10 +590,10 @@
     $("contact-sent").hidden = true;
     show(state.unread ? "inbox" : "send");
     dialog.showModal();
-    refresh();
+    refresh(true);
   });
   tabs.send[0].addEventListener("click", () => show("send"));
-  tabs.inbox[0].addEventListener("click", () => { show("inbox"); refresh(); });
+  tabs.inbox[0].addEventListener("click", () => { show("inbox"); refresh(true); });
   for (const b of [dialog.querySelector(".close"), $("contact-cancel")]) b.addEventListener("click", () => dialog.close());
 
   form.addEventListener("submit", async (event) => {
